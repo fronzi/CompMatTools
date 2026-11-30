@@ -318,3 +318,22 @@ def test_one_entry_script_per_analysis_answers_help(script, tmp_path):
         pytest.skip("optional dependency missing: " + r.stderr.strip().splitlines()[-1])
     assert r.returncode == 0, r.stderr[-1500:]
     assert "usage" in r.stdout.lower()
+
+
+def test_readme_images_are_committed():
+    """Every local image the README shows must exist and be tracked by git (*.png is ignored by default)."""
+    import re
+    import shutil
+    import subprocess
+
+    text = (ROOT / "README.md").read_text()
+    paths = re.findall(r'<img[^>]+src="([^"]+)"', text) + re.findall(r"!\[[^\]]*\]\(([^)\s]+)", text)
+    local = [p for p in paths if not p.startswith(("http://", "https://"))]
+    assert local, "the README shows no local image"
+    for p in local:
+        assert (ROOT / p).is_file(), p
+    if shutil.which("git") is None or not (ROOT / ".git").exists():
+        pytest.skip("not a git checkout")
+    ignored = subprocess.run(["git", "check-ignore", "--no-index", "--", *local], cwd=ROOT,
+                             capture_output=True, text=True).stdout.split()
+    assert not ignored, f"ignored by .gitignore, so never committed: {ignored}"

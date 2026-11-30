@@ -3,6 +3,7 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 *.png
+!/logo.png
 *.pdf
 *.csv
 !HPCbenchmarking/*.csv

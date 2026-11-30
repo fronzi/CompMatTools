@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="compmattools/assets/logo.png" alt="CompMatTools" width="640">
+  <img src="logo.png" alt="CompMatTools" width="640">
 </p>
 
 # CompMatTools
@@ -15,7 +15,7 @@ folder has a README describing its scripts, inputs and outputs.
 | Folder | Contents |
 |---|---|
 | [`vasp/`](vasp/), [`qe/`](qe/), [`siesta/`](siesta/), [`orca/`](orca/), [`gaussian/`](gaussian/) | One folder per code with **the same scripts under the same names**: `gap.py`, `dos.py`, `bands.py`, `levels.py`, `vibrations.py`, `thermochemistry.py`, `charge_partition.py`, `charge_transfer.py`, `elastic.py`, `vacf.py`, `diffusion.py`, `huang_rhys.py`, `freysoldt.py`, `orbitals.py`, the structure tools and `timings.py`. Each folder's README lists its scripts and says why an analysis is missing where it does not exist for that code. |
-| [`compmattools/`](compmattools/) | The library: readers for all five codes (`io.py`, `structures.py`, `vibrations.py`), figure style (`style.py`, `plotting.py`), provenance, catalogue, and one implementation per analysis in [`compmattools/tools/`](compmattools/tools/). The per-code scripts call these. The logo is in [`compmattools/assets/`](compmattools/assets/) (`logo.png`, 1200 px; `logo.webp`, original 2000 px). |
+| [`compmattools/`](compmattools/) | The library: readers for all five codes (`io.py`, `structures.py`, `vibrations.py`), figure style (`style.py`, `plotting.py`), provenance, catalogue, and one implementation per analysis in [`compmattools/tools/`](compmattools/tools/). The per-code scripts call these. |
 | [`templates/`](templates/) | Paper-figure templates (projected DOS panels, level schemes). |
 | [`hpc/`](hpc/) | Speed-up, efficiency and OpenMP plots for benchmark timings, with example CSVs. `timings.py` in any code folder collects the timings. |
 | [`ml/`](ml/) | Machine-learning and dataset tools (tables, Materials Project). |

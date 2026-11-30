@@ -41,6 +41,8 @@ packages = ["compmattools"]
 [tool.hatch.build.targets.wheel.force-include]
 "catalog.json" = "compmattools/data/catalog.json"
 "TOOLS.md" = "compmattools/data/TOOLS.md"
+"logo.png" = "compmattools/data/logo.png"
+"logo.webp" = "compmattools/data/logo.webp"
 "vasp" = "compmattools/data/vasp"
 "qe" = "compmattools/data/qe"
 "siesta" = "compmattools/data/siesta"
