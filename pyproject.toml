@@ -46,6 +46,7 @@ packages = ["compmattools"]
 "gaussian16" = "compmattools/data/gaussian16"
 "HPCbenchmarking" = "compmattools/data/HPCbenchmarking"
 "scripts" = "compmattools/data/scripts"
+"multicode" = "compmattools/data/multicode"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

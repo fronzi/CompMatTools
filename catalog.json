@@ -23,7 +23,8 @@
     },
     "removed": {
       "generate_bilayer_notebook": "VASPtools/generate_bilayer.ipynb: scratch notebook with one import cell, superseded by generate_bilayers; removed in December 2026 (in git history)."
-    }
+    },
+    "readers": "compmattools/io.py wraps pymatgen (VASP) and ASE (QE pw.x, SIESTA .EIG) and parses ORCA, Gaussian, SIESTA .bands/.PDOS and QE projwfc.x files itself; READER_STATUS in that module records which readers have been run on real files."
   },
   "tools": [
     {
@@ -1012,6 +1013,133 @@
         "Figures are saved (PDF and PNG) instead of only shown; --show opens them; --no-plot skips them.",
         "Options for all parameters that were hard-coded (sigma, ranges, species, cutoff)."
       ],
+      "wrappers": []
+    },
+    {
+      "id": "electronic_gap",
+      "path": "multicode/electronic_gap.py",
+      "language": "python",
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "category": "electronic-structure",
+      "purpose": "Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported output, per spin and overall, with the smallest direct gap on the sampled k-points. One call can mix files from different codes.",
+      "inputs": ["VASP vasprun.xml, OUTCAR or EIGENVAL; QE pw.x output; SIESTA <label>.EIG (+ <label>.KP); ORCA output; Gaussian 16 log. Code detected from the file or set with --code."],
+      "outputs": ["Gaps to stdout; with --json, per file: gap_eV, HOMO_or_VBM_eV, LUMO_or_CBM_eV, E_F_eV, per-spin values and direct gaps."],
+      "dependencies": {"python": ["numpy", "pymatgen", "ase"], "external": []},
+      "usage": "python multicode/electronic_gap.py vasprun.xml pw.out siesta.EIG mol.out mol.log --json gaps.json",
+      "cli": "argparse",
+      "edit_before_use": [],
+      "status": "ok",
+      "status_detail": "Run on real files shipped with ASE: VASP vasprun_dfpt.xml (5.4988 eV, the value pymatgen's own get_band_gap gives), VASP OUTCAR_example_1, SIESTA siesta.EIG. The QE, ORCA and Gaussian readers have not been run on real outputs here.",
+      "known_issues": [
+        "QE pw.x output prints no occupations by default: occupied = E <= E_F, which is ambiguous for metals and for 'highest occupied level' runs with empty bands at E_F.",
+        "Gap on the k-points in the file only."
+      ],
+      "version_constraints": {},
+      "import_safe": true,
+      "json_output": true,
+      "changes": [],
+      "wrappers": []
+    },
+    {
+      "id": "dos_plot",
+      "path": "multicode/dos_plot.py",
+      "language": "python",
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "category": "electronic-structure",
+      "purpose": "Density of states for any supported code: total DOS from the eigenvalues (Gaussian broadening, k-point weights), with projected DOS where the code writes it (VASP vasprun.xml, QE projwfc.x files, SIESTA .PDOS). Gap shaded and labelled. For ORCA and Gaussian, the broadened orbital spectrum.",
+      "inputs": ["Eigenvalue file (as for electronic_gap).", "Optional --pdos: vasprun.xml, a directory of QE *.pdos_atm#* files, or <label>.PDOS."],
+      "outputs": ["<out>.pdf/.png (both styles with --style both), <out>.caveats.txt, provenance; with --json, the reference, sigma and band edges."],
+      "dependencies": {"python": ["numpy", "matplotlib", "pymatgen", "ase"], "external": []},
+      "usage": "python multicode/dos_plot.py vasprun.xml --pdos vasprun.xml --sigma 0.1 --window -6 6 --style both",
+      "cli": "argparse",
+      "edit_before_use": [],
+      "status": "ok",
+      "status_detail": "Run on ASE's VASP vasprun_dfpt.xml; figures checked by eye in both styles. QE projwfc and SIESTA PDOS readers not run on real files.",
+      "known_issues": [
+        "The total DOS is Gaussian-broadened, not tetrahedron-integrated; peak heights depend on sigma and the k-mesh.",
+        "Projected DOS is drawn as written by the code, with that code's own smearing."
+      ],
+      "version_constraints": {},
+      "import_safe": true,
+      "json_output": true,
+      "changes": [],
+      "wrappers": []
+    },
+    {
+      "id": "band_structure",
+      "path": "multicode/band_structure.py",
+      "language": "python",
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "category": "electronic-structure",
+      "purpose": "Band structure along a k-path for VASP, QE or SIESTA, with the gap shaded, VBM/CBM marked and the gap value and type (direct/indirect) printed; optional DOS side panel from any eigenvalue file on the same reference.",
+      "inputs": ["VASP line-mode vasprun.xml (+ KPOINTS for labels); QE pw.x 'bands' output (labels via --labels/--label-index); SIESTA <label>.bands (BandLines).", "Optional --dos: eigenvalue file of the same system."],
+      "outputs": ["<out>.pdf/.png, caveats, provenance; with --json, reference, gap_eV, gap_kind, VBM/CBM energies and path ticks."],
+      "dependencies": {"python": ["numpy", "matplotlib", "pymatgen", "ase"], "external": []},
+      "usage": "python multicode/band_structure.py vasprun.xml --kpoints KPOINTS --dos scf/vasprun.xml --window -4 4 --style both",
+      "cli": "argparse",
+      "edit_before_use": [],
+      "status": "ok",
+      "status_detail": "Layout checked by eye on analytic test bands in both styles. Not run on a real band-structure file here (no VASP line-mode, QE bands or SIESTA .bands file is available locally).",
+      "known_issues": [
+        "ORCA and Gaussian have no band structure (molecular codes).",
+        "QE pw.x output does not name high-symmetry points; give them with --labels and --label-index.",
+        "The SIESTA .bands path coordinate is kept in the units SIESTA writes; the axis says so."
+      ],
+      "version_constraints": {},
+      "import_safe": true,
+      "json_output": true,
+      "changes": [],
+      "wrappers": []
+    },
+    {
+      "id": "energy_levels",
+      "path": "multicode/energy_levels.py",
+      "language": "python",
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "category": "electronic-structure",
+      "purpose": "Kohn-Sham / molecular-orbital level diagram near the gap at one k-point, per spin, for any supported code: thick bars occupied, thin bars empty, degenerate levels side by side (xN), energies relative to the HOMO, E_F or a given value.",
+      "inputs": ["Eigenvalue file (as for electronic_gap)."],
+      "outputs": ["<out>.pdf/.png, caveats, provenance; with --json, the levels and degenerate groups with occupations."],
+      "dependencies": {"python": ["numpy", "matplotlib", "pymatgen", "ase"], "external": []},
+      "usage": "python multicode/energy_levels.py OUTCAR --code vasp --below 4 --above 4 --style both",
+      "cli": "argparse",
+      "edit_before_use": [],
+      "status": "ok",
+      "status_detail": "Run on ASE's VASP OUTCAR_example_1 and SIESTA siesta.EIG; figures checked by eye.",
+      "known_issues": [
+        "Levels within 0.01 eV are grouped as degenerate.",
+        "Periodic codes: grey regions mark energies beyond the levels drawn, not computed band edges."
+      ],
+      "version_constraints": {},
+      "import_safe": true,
+      "json_output": true,
+      "changes": [],
+      "wrappers": []
+    },
+    {
+      "id": "vibrational_spectrum",
+      "path": "multicode/vibrational_spectrum.py",
+      "language": "python",
+      "codes": ["ORCA", "Gaussian16", "QuantumESPRESSO", "VASP"],
+      "category": "spectroscopy",
+      "purpose": "IR (and Raman, when the code prints it) spectrum: Lorentzian-broadened sticks, strongest peaks labelled, intensities in each code's own units. VASP: IR intensities computed from the Born charges and dynamical-matrix eigenvectors in vasprun.xml.",
+      "inputs": ["ORCA output with IR/RAMAN SPECTRUM; Gaussian 16 freq log; QE dynmat.x output; VASP vasprun.xml of an IBRION = 7/8 run with LEPSILON."],
+      "outputs": ["<out>.pdf/.png, caveats, provenance; with --json, the mode table and imaginary modes."],
+      "dependencies": {"python": ["numpy", "matplotlib"], "external": []},
+      "usage": "python multicode/vibrational_spectrum.py molecule.log --fwhm 15 --style both --json vib.json",
+      "cli": "argparse",
+      "edit_before_use": [],
+      "status": "ok",
+      "status_detail": "Layout checked on a hand-written excerpt in the Gaussian layout. None of the four readers has been run on a real output here.",
+      "known_issues": [
+        "SIESTA (vibra) is not supported: it prints no IR intensities.",
+        "Intensities from different codes are in different units and are not comparable on an absolute scale.",
+        "VASP: the sign convention of the dynmat eigenvalues and the eV/(A^2 amu) unit are assumed (frequency = sqrt(-eigenvalue) x 521.47 cm^-1, the factor derived from SI constants); check against the OUTCAR frequencies on a real run."
+      ],
+      "version_constraints": {},
+      "import_safe": true,
+      "json_output": true,
+      "changes": [],
       "wrappers": []
     }
   ]

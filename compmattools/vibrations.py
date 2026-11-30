@@ -1,0 +1,178 @@
+"""Vibrational frequencies with IR (and Raman) intensities from ORCA, Gaussian 16,
+Quantum ESPRESSO (dynmat.x) and VASP (IBRION = 7/8 with LEPSILON, vasprun.xml).
+
+    read_spectrum(path, code=None) -> Spectrum
+    lorentzian_spectrum(freqs, intensities, x, fwhm)
+
+Units are kept as each code prints them and recorded in Spectrum.ir_unit / raman_unit;
+intensities from different codes are not on a common absolute scale.
+SIESTA (vibra) does not print IR intensities and is not supported.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+# 1 sqrt(eV / (Angstrom^2 amu)) as a wavenumber, from SI constants (CODATA 2018):
+# sqrt(1.602176634e-19 J / (1e-20 m^2 * 1.66053906660e-27 kg)) / (2 pi c), c = 2.99792458e10 cm/s
+EV_A2_AMU_TO_CM1 = np.sqrt(1.602176634e-19 / (1e-20 * 1.66053906660e-27)) / (2 * np.pi * 2.99792458e10)
+
+
+@dataclass
+class Spectrum:
+    freqs_cm1: np.ndarray
+    ir: Optional[np.ndarray] = None
+    raman: Optional[np.ndarray] = None
+    ir_unit: str = ""
+    raman_unit: str = ""
+    code: str = ""
+    source: str = ""
+    notes: list = field(default_factory=list)
+
+
+def read_spectrum(path, code: Optional[str] = None) -> Spectrum:
+    from .io import detect_code
+
+    path = Path(path)
+    code = code or detect_code(path)
+    reader = {"orca": _orca, "gaussian": _gaussian, "qe": _qe_dynmat, "vasp": _vasp}.get(code)
+    if reader is None:
+        raise ValueError(f"vibrational spectra are not available for {code}")
+    sp = reader(path)
+    sp.code, sp.source = code, str(path)
+    return sp
+
+
+def _orca(path: Path) -> Spectrum:
+    """IR SPECTRUM / RAMAN SPECTRUM tables. The intensity column is chosen from the header:
+    'Int' (km/mol, ORCA 5 and later) when present, otherwise 'T**2' (a.u.)."""
+    text = path.read_text(errors="ignore").splitlines()
+
+    def table(title, prefer):
+        idx = [i for i, l in enumerate(text) if l.strip() == title]
+        if not idx:
+            return None, None, ""
+        i = idx[-1]
+        header, rows = None, []
+        for l in text[i + 1:]:
+            s = l.strip()
+            if s.startswith("Mode") and header is None:
+                header = s.replace("(cm**-1)", "").replace("freq.", "freq").split()
+                continue
+            if re.match(r"^\d+:", s):
+                rows.append(s.split())
+            elif rows and not s:
+                break
+            elif rows and not re.match(r"^\d+:", s):
+                break
+        if not rows or header is None:
+            return None, None, ""
+        col = next((header.index(p) for p in prefer if p in header), None)
+        if col is None:
+            return None, None, ""
+        f = np.array([float(r[1]) for r in rows])
+        v = np.array([float(r[col]) for r in rows])
+        return f, v, header[col]
+
+    f_ir, ir, ir_col = table("IR SPECTRUM", ["Int", "T**2"])
+    f_r, ram, _ = table("RAMAN SPECTRUM", ["Activity"])
+    if f_ir is None and f_r is None:
+        raise ValueError(f"no IR or RAMAN SPECTRUM table in {path}")
+    freqs = f_ir if f_ir is not None else f_r
+    sp = Spectrum(freqs, ir, None, {"Int": "km/mol", "T**2": "a.u. (T**2)"}.get(ir_col, ""))
+    if f_r is not None and f_ir is not None and len(f_r) == len(f_ir) and np.allclose(f_r, f_ir):
+        sp.raman, sp.raman_unit = ram, "Å$^4$/amu"
+    elif f_r is not None:
+        sp.notes.append("Raman modes differ from IR modes; Raman ignored.")
+    if ir_col == "T**2":
+        sp.notes.append("IR column T**2 (a.u.): proportional to the intensity, not in km/mol.")
+    return sp
+
+
+def _gaussian(path: Path) -> Spectrum:
+    """'Frequencies --', 'IR Inten --' and 'Raman Activ --' lines of a freq job (last set in the file)."""
+    lines = path.read_text(errors="ignore").splitlines()
+    starts = [i for i, l in enumerate(lines) if "Harmonic frequencies (cm**-1)" in l]
+    block = lines[starts[-1]:] if starts else lines
+    f, ir, ram = [], [], []
+    for l in block:
+        if l.strip().startswith("Frequencies --"):
+            f += [float(x) for x in l.split("--")[1].split()]
+        elif l.strip().startswith("IR Inten"):
+            ir += [float(x) for x in l.split("--")[1].split()]
+        elif l.strip().startswith("Raman Activ"):
+            ram += [float(x) for x in l.split("--")[1].split()]
+        elif f and ("Thermochemistry" in l or "- Thermochemistry -" in l):
+            break
+    if not f:
+        raise ValueError(f"no 'Frequencies --' lines in {path}")
+    sp = Spectrum(np.array(f), np.array(ir) if len(ir) == len(f) else None, None, "km/mol")
+    if len(ram) == len(f):
+        sp.raman, sp.raman_unit = np.array(ram), "Å$^4$/amu"
+    return sp
+
+
+def _qe_dynmat(path: Path) -> Spectrum:
+    """dynmat.x output table '# mode [cm-1] [THz] IR [Raman]' (IR in (D/A)**2/amu)."""
+    lines = path.read_text(errors="ignore").splitlines()
+    hdr = [i for i, l in enumerate(lines) if l.strip().startswith("# mode") and "[cm-1]" in l]
+    if not hdr:
+        raise ValueError(f"no '# mode [cm-1] [THz] IR' table in {path} (is it dynmat.x output?)")
+    h = lines[hdr[-1]]
+    has_raman = "Raman" in h
+    f, ir, ram = [], [], []
+    for l in lines[hdr[-1] + 1:]:
+        t = l.split()
+        if len(t) < 4 or not t[0].isdigit():
+            break
+        f.append(float(t[1]))
+        ir.append(float(t[3]))
+        if has_raman and len(t) > 4:
+            ram.append(float(t[4]))
+    sp = Spectrum(np.array(f), np.array(ir), None, "(D/Å)$^2$/amu")
+    if has_raman and len(ram) == len(f):
+        sp.raman, sp.raman_unit = np.array(ram), "Å$^4$ (dynmat.x)"
+    return sp
+
+
+def _vasp(path: Path) -> Spectrum:
+    """IR intensities from vasprun.xml: I_m = sum_a |sum_{s,b} Z*_{s,ab} e_{m,sb} / sqrt(M_s)|^2 (e^2/amu).
+
+    Uses <dynmat> (mass-weighted Hessian eigenvalues and eigenvectors, IBRION = 7 or 8) and the
+    Born effective charges (LEPSILON = .TRUE.). Frequencies from sqrt(-eigenvalue), eV/(A^2 amu)."""
+    import xml.etree.ElementTree as ET
+
+    root = ET.parse(path).getroot()
+    dyn = root.find(".//dynmat")
+    if dyn is None:
+        raise ValueError(f"no <dynmat> block in {path} (needs IBRION = 7 or 8)")
+    ev = np.array(dyn.find("v[@name='eigenvalues']").text.split(), float)
+    vecs = np.array([v.text.split() for v in dyn.find("varray[@name='eigenvectors']")], float)
+    born = root.find(".//array[@name='born_charges']")
+    if born is None:
+        raise ValueError(f"no Born effective charges in {path} (needs LEPSILON = .TRUE.)")
+    Z = np.array([[r.text.split() for r in s.findall("v")] for s in born.findall("set")], float)  # [nat,3,3]
+    # masses per atom from atominfo
+    types = [rc.findall("c") for rc in root.find(".//array[@name='atomtypes']").find("set").findall("rc")]
+    mass_of_type = [float(t[2].text) for t in types]
+    atoms = [int(rc.findall("c")[1].text) - 1 for rc in root.find(".//array[@name='atoms']").find("set").findall("rc")]
+    m = np.array([mass_of_type[t] for t in atoms])
+    nat = len(m)
+    freqs = np.sign(-ev) * np.sqrt(np.abs(ev)) * EV_A2_AMU_TO_CM1  # negative = imaginary
+    disp = vecs.reshape(len(ev), nat, 3) / np.sqrt(m)[None, :, None]
+    dmu = np.einsum("sab,msb->ma", Z, disp)
+    ir = (dmu ** 2).sum(axis=1)
+    return Spectrum(freqs, ir, None, "e$^2$/amu",
+                    notes=["IR intensities computed from Born charges and dynmat eigenvectors (Gamma point).",
+                           "Negative frequencies stand for imaginary modes."])
+
+
+def lorentzian_spectrum(freqs, intensities, x, fwhm=15.0):
+    g = fwhm / 2
+    f = np.asarray(freqs)[None, :]
+    return (np.asarray(intensities)[None, :] * (g / np.pi) / ((x[:, None] - f) ** 2 + g * g)).sum(axis=1)

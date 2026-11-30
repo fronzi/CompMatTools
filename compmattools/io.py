@@ -1,0 +1,475 @@
+"""Shared readers for VASP, Quantum ESPRESSO, SIESTA, ORCA and Gaussian 16 output.
+
+Every reader returns the same objects, so that one tool works for every code:
+
+    Eigenvalues   Kohn-Sham (or HF) eigenvalues [spin, k, band] in eV, with occupations,
+                  k-point weights and the Fermi level when the file has them.
+    BandPath      eigenvalues along a k-path with the path coordinate and labels.
+    ProjectedDOS  energies and named projected densities (states/eV) per spin.
+
+Established parsers are wrapped where they exist: pymatgen for VASP, ASE for QE
+(pw.x output) and SIESTA (.EIG). Gaussian and ORCA orbital energies, SIESTA .bands
+(BandLines), QE projwfc.x and SIESTA .PDOS files are parsed here, because neither
+library reads them. Which readers were checked on real files is recorded in
+READER_STATUS; tests/test_io.py runs the ones for which a real file is available.
+
+Energies are in eV throughout. Hartree -> eV uses CODATA 2018 (27.211386245988 eV);
+the Gaussian tool keeps 27.2114 for continuity with the original script.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+HARTREE_EV = 27.211386245988  # CODATA 2018
+RY_EV = HARTREE_EV / 2
+
+CODES = ("vasp", "qe", "siesta", "orca", "gaussian")
+
+# What has been run on real program output (updated by hand when a fixture is added).
+READER_STATUS = {
+    "vasp:vasprun": "pymatgen Vasprun; run on ASE's vasprun_dfpt.xml test file",
+    "vasp:outcar": "ASE vasp-out reader; run on ASE's OUTCAR_example_1 test file",
+    "qe:pw": "ASE espresso-out reader; not run on a real pw.x output in this repository",
+    "siesta:eig": "ASE OutputReader.read_eigenvalues; run on ASE's siesta.EIG test file",
+    "siesta:bands": "parsed here (BandLines format); not run on a real file",
+    "orca:out": "parsed here (ORBITAL ENERGIES block); not run on a real ORCA output",
+    "gaussian:log": "parsed here (occ./virt. eigenvalues after the last SCF Done); checked only against the original shell script",
+    "qe:projwfc": "parsed here (projwfc.x *.pdos_atm#* files); not run on a real file",
+    "siesta:pdos": "parsed here (.PDOS XML); not run on a real file",
+}
+
+
+# ----------------------------------------------------------------------------- containers
+
+
+@dataclass
+class Eigenvalues:
+    energies: np.ndarray                      # [nspin, nk, nb] eV
+    occupations: Optional[np.ndarray] = None  # [nspin, nk, nb], 0..1 per spin channel
+    weights: Optional[np.ndarray] = None      # [nk], sum 1
+    efermi: Optional[float] = None            # eV
+    kpoints: Optional[np.ndarray] = None      # [nk, 3] (fractional when the reader knows)
+    code: str = ""
+    source: str = ""
+    molecular: bool = False                   # True for ORCA / Gaussian
+    notes: list = field(default_factory=list)
+
+    @property
+    def nspin(self):
+        return self.energies.shape[0]
+
+    def occupied_mask(self):
+        """Occupied states: from occupations (> 0.5) or, without them, E <= E_F."""
+        if self.occupations is not None:
+            return self.occupations > 0.5
+        if self.efermi is None:
+            raise ValueError("neither occupations nor a Fermi level in " + self.source)
+        return self.energies <= self.efermi + 1e-6
+
+    def edges(self):
+        """Band edges per spin and overall: dict with HOMO/VBM, LUMO/CBM, gaps (eV).
+
+        Gap = max(0, LUMO - HOMO). A spin channel whose occupied and empty states overlap
+        in energy (a metal) gets gap 0. 'direct_gap_eV' is the smallest gap at a single k.
+        """
+        occ = self.occupied_mask()
+        out = {"per_spin": []}
+        homos, lumos = [], []
+        for s in range(self.nspin):
+            e, o = self.energies[s], occ[s]
+            homo = float(e[o].max()) if o.any() else None
+            lumo = float(e[~o].min()) if (~o).any() else None
+            direct = None
+            if homo is not None and lumo is not None:
+                per_k = [e[k][~o[k]].min() - e[k][o[k]].max() for k in range(e.shape[0]) if o[k].any() and (~o[k]).any()]
+                direct = float(max(0.0, min(per_k))) if per_k else None
+            out["per_spin"].append({"HOMO_eV": homo, "LUMO_eV": lumo,
+                                    "gap_eV": None if None in (homo, lumo) else max(0.0, lumo - homo),
+                                    "direct_gap_eV": direct})
+            if homo is not None:
+                homos.append(homo)
+            if lumo is not None:
+                lumos.append(lumo)
+        if homos and lumos:
+            out["HOMO_eV"], out["LUMO_eV"] = max(homos), min(lumos)
+            out["gap_eV"] = max(0.0, out["LUMO_eV"] - out["HOMO_eV"])
+        return out
+
+
+@dataclass
+class BandPath:
+    distance: np.ndarray                   # [nk] path coordinate (1/Angstrom, or the code's own unit)
+    energies: np.ndarray                   # [nspin, nk, nb] eV
+    ticks: list                            # [(distance, label), ...]
+    efermi: Optional[float] = None
+    distance_unit: str = "1/Angstrom"
+    code: str = ""
+    source: str = ""
+
+
+@dataclass
+class ProjectedDOS:
+    energies: np.ndarray                   # [ne] eV
+    total: Optional[np.ndarray] = None     # [nspin, ne] states/eV
+    projections: dict = field(default_factory=dict)  # label -> [nspin, ne] states/eV
+    efermi: Optional[float] = None
+    code: str = ""
+    source: str = ""
+
+
+# ----------------------------------------------------------------------------- detection
+
+
+def detect_code(path) -> str:
+    """Guess the code from the file name, then from the first lines of the file."""
+    p = Path(path)
+    name = p.name.lower()
+    if name.endswith("vasprun.xml") or name in ("outcar", "eigenval", "doscar") or name.startswith(("outcar", "eigenval")):
+        return "vasp"
+    if name.endswith((".eig", ".bands", ".pdos")):
+        return "siesta"
+    if ".pdos_atm#" in name or ".pdos_tot" in name:
+        return "qe"
+    try:
+        head = p.read_text(errors="ignore")[:200000]
+    except (OSError, IsADirectoryError):
+        head = ""
+    if "Program PWSCF" in head or "PWSCF" in head[:5000]:
+        return "qe"
+    if "O   R   C   A" in head or "* O   R   C   A *" in head or "ORCA" in head[:3000] and "ORBITAL ENERGIES" in head:
+        return "orca"
+    if "Gaussian, Inc." in head or "Entering Gaussian System" in head:
+        return "gaussian"
+    if "Siesta Version" in head or "SIESTA" in head[:3000]:
+        return "siesta"
+    if "vasp." in head[:2000] or "<modeling>" in head[:2000]:
+        return "vasp"
+    raise ValueError(f"cannot tell which code wrote {path}; pass --code ({', '.join(CODES)})")
+
+
+# ----------------------------------------------------------------------------- eigenvalues
+
+
+def read_eigenvalues(path, code: str | None = None) -> Eigenvalues:
+    """Eigenvalues from any supported output file (see module docstring)."""
+    code = code or detect_code(path)
+    reader = {"vasp": _eig_vasp, "qe": _eig_qe, "siesta": _eig_siesta,
+              "orca": _eig_orca, "gaussian": _eig_gaussian}.get(code)
+    if reader is None:
+        raise ValueError(f"unknown code {code!r}; choose from {', '.join(CODES)}")
+    ev = reader(Path(path))
+    ev.code, ev.source = code, str(path)
+    return ev
+
+
+def _eig_vasp(path: Path) -> Eigenvalues:
+    if path.name.endswith(".xml"):
+        from pymatgen.io.vasp.outputs import Vasprun
+
+        vr = Vasprun(str(path), parse_potcar_file=False)  # E_F is read with the DOS block
+        spins = sorted(vr.eigenvalues, key=lambda s: -s.value)  # up first
+        arr = np.array([vr.eigenvalues[s] for s in spins])      # [nspin, nk, nb, 2]
+        occ = arr[..., 1]
+        weights = np.asarray(vr.actual_kpoints_weights, float)
+        return Eigenvalues(arr[..., 0], occ, weights / weights.sum(),
+                           None if vr.efermi is None else float(vr.efermi), np.asarray(vr.actual_kpoints, float))
+    if path.name.upper().startswith("EIGENVAL"):
+        from pymatgen.io.vasp.outputs import Eigenval
+
+        ev = Eigenval(str(path))
+        spins = sorted(ev.eigenvalues, key=lambda s: -s.value)
+        arr = np.array([ev.eigenvalues[s] for s in spins])
+        w = np.asarray(ev.kpoints_weights, float)
+        return Eigenvalues(arr[..., 0], arr[..., 1], w / w.sum(), None, np.asarray(ev.kpoints, float),
+                           notes=["EIGENVAL has no Fermi level; occupations from the file are used."])
+    from ase.io import read
+
+    atoms = read(str(path), format="vasp-out", index=-1)
+    return _from_ase_calc(atoms.calc)
+
+
+def _from_ase_calc(calc) -> Eigenvalues:
+    """Eigenvalues from an ASE single-point calculator (its .kpts list holds one entry per spin and k)."""
+    nspin = calc.get_number_of_spins()
+    kpts = getattr(calc, "kpts", None) or []
+    if not kpts:
+        raise ValueError("no eigenvalues in this output")
+    nk = len(kpts) // nspin
+    by = {(kp.s, kp.k): kp for kp in kpts}
+    e = np.array([[by[(s, k)].eps_n for k in range(nk)] for s in range(nspin)], float)
+    occ = None
+    if all(by[(s, k)].f_n is not None for s in range(nspin) for k in range(nk)):
+        occ = np.array([[by[(s, k)].f_n for k in range(nk)] for s in range(nspin)], float)
+        w = np.array([by[(0, k)].weight for k in range(nk)], float)
+        # ASE stores f_n multiplied by the k-point weight (and by 2 without spin); undo both
+        occ = occ / w[None, :, None] / (2.0 if nspin == 1 else 1.0)
+    w = np.array([by[(0, k)].weight for k in range(nk)], float)
+    ibz = calc.get_ibz_k_points()
+    return Eigenvalues(e, occ, w / w.sum(), calc.get_fermi_level(), None if ibz is None else np.asarray(ibz, float))
+
+
+def _eig_qe(path: Path) -> Eigenvalues:
+    from ase.io import read
+
+    atoms = read(str(path), format="espresso-out", index=-1)
+    ev = _from_ase_calc(atoms.calc)
+    ev.occupations = None  # pw.x does not print occupations by default; use E_F
+    ev.notes.append("Occupied = E <= E_F (pw.x 'Fermi energy' or 'highest occupied level' line).")
+    if ev.efermi is None:
+        raise ValueError(f"no Fermi energy or highest occupied level in {path}")
+    return ev
+
+
+def _eig_siesta(path: Path) -> Eigenvalues:
+    from ase.io.siesta_output import OutputReader
+
+    prefix = path.name[:-len(".EIG")] if path.name.endswith(".EIG") else path.stem
+    d = OutputReader(prefix=prefix, directory=path.parent).read_eigenvalues()
+    if not d:
+        raise ValueError(f"could not read {path}")
+    kp, nk = None, d["eigenvalues"].shape[1]
+    w = np.full(nk, 1.0 / nk)
+    try:
+        kd = OutputReader(prefix=prefix, directory=path.parent).read_kpoints()
+    except (OSError, StopIteration, ValueError):
+        kd = {}
+    if kd.get("kpoints") is not None and len(kd["kpoints"]) == nk:
+        kp, w = kd["kpoints"], kd["kpoint_weights"] / kd["kpoint_weights"].sum()
+    notes = []
+    if kp is None:
+        notes.append("No .KP file next to the .EIG file: equal k-point weights assumed.")
+    return Eigenvalues(np.asarray(d["eigenvalues"], float), None, w, float(d["fermi_energy"]), kp, notes=notes)
+
+
+def _eig_orca(path: Path) -> Eigenvalues:
+    """Last ORBITAL ENERGIES block. Columns: NO OCC E(Eh) E(eV); UKS prints a SPIN UP and a
+    SPIN DOWN table. A table ends at the first line that is not an orbital row after rows began."""
+    lines = path.read_text(errors="ignore").splitlines()
+    starts = [i for i, l in enumerate(lines) if l.strip() == "ORBITAL ENERGIES"]
+    if not starts:
+        raise ValueError(f"no ORBITAL ENERGIES block in {path}")
+    row = re.compile(r"^\s*\d+\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s*$")
+    tables, current, unrestricted = [], [], False
+    for l in lines[starts[-1] + 1:]:
+        m = row.match(l)
+        if m:
+            current.append((float(m.group(1)), float(m.group(3))))
+            continue
+        if "SPIN UP ORBITALS" in l:
+            unrestricted = True
+            continue
+        if current:  # first non-row line after a table
+            tables.append(current)
+            current = []
+            if not unrestricted or len(tables) == 2:
+                break
+    if current:
+        tables.append(current)
+    if not tables or (unrestricted and len(tables) != 2):
+        raise ValueError(f"could not read the ORBITAL ENERGIES table(s) in {path}")
+    n = min(len(t) for t in tables)
+    occ = np.array([[o for o, _ in t[:n]] for t in tables])[:, None, :]
+    e = np.array([[x for _, x in t[:n]] for t in tables])[:, None, :]
+    if not unrestricted:
+        occ = occ / 2.0
+    return Eigenvalues(e, occ, np.ones(1), None, molecular=True,
+                       notes=["Orbital energies E(eV) and occupations from the last ORBITAL ENERGIES block."])
+
+
+_G16_NUMBER = re.compile(r"-?\d+\.\d{5}")
+
+
+def _eig_gaussian(path: Path) -> Eigenvalues:
+    """Orbital energies in the first eigenvalue block after the last 'SCF Done'.
+    Gaussian prints F10.5 values that can run together, so numbers are matched by their 5 decimals."""
+    lines = path.read_text(errors="ignore").splitlines()
+    scf = [i for i, l in enumerate(lines) if "SCF Done" in l]
+    if not scf:
+        raise ValueError(f"no 'SCF Done' line in {path}")
+    block, started = [], False
+    for l in lines[scf[-1] + 1:]:
+        if " occ. eigenvalues" in l or " virt. eigenvalues" in l:
+            block.append(l)
+            started = True
+        elif started:
+            break
+    spins = []
+    for spin in ("Alpha", "Beta"):
+        occ = [float(x) for l in block if l.lstrip().startswith(f"{spin}  occ.") for x in _G16_NUMBER.findall(l.split("--", 1)[1])]
+        virt = [float(x) for l in block if l.lstrip().startswith(f"{spin} virt.") for x in _G16_NUMBER.findall(l.split("--", 1)[1])]
+        if occ:
+            spins.append((occ, virt))
+    if not spins:
+        raise ValueError(f"no orbital eigenvalues after the last SCF Done in {path}")
+    if len(spins) == 2 and len(spins[0][0]) + len(spins[0][1]) != len(spins[1][0]) + len(spins[1][1]):
+        raise ValueError("alpha and beta orbital counts differ")
+    nb = len(spins[0][0]) + len(spins[0][1])
+    e = np.zeros((len(spins), 1, nb))
+    occ = np.zeros((len(spins), 1, nb))
+    for s, (o, v) in enumerate(spins):
+        e[s, 0] = np.array(o + v) * HARTREE_EV
+        occ[s, 0, :len(o)] = 1.0
+    return Eigenvalues(e, occ, np.ones(1), None, molecular=True,
+                       notes=["Occupied = 'occ.' eigenvalues, empty = 'virt.' eigenvalues, first block after the last SCF Done; 1 Ha = 27.211386 eV."])
+
+
+# ----------------------------------------------------------------------------- band structures
+
+
+def read_band_path(path, code: str | None = None, kpoints_file: str | None = None) -> BandPath:
+    code = code or detect_code(path)
+    path = Path(path)
+    if code == "vasp":
+        from pymatgen.io.vasp import BSVasprun
+
+        vr = BSVasprun(str(path), parse_projected_eigen=False)
+        bs = vr.get_band_structure(kpoints_filename=kpoints_file or str(path.parent / "KPOINTS"), line_mode=True)
+        spins = sorted(bs.bands, key=lambda s: -s.value)
+        e = np.array([np.asarray(bs.bands[s]).T for s in spins])  # [nspin, nk, nb]
+        ticks = []
+        for i, kp in enumerate(bs.kpoints):
+            if kp.label is not None:
+                lab = kp.label.replace("\\Gamma", "Γ").replace("GAMMA", "Γ")
+                if ticks and abs(ticks[-1][0] - bs.distance[i]) < 1e-8:
+                    if ticks[-1][1] != lab:
+                        ticks[-1] = (ticks[-1][0], f"{ticks[-1][1]}|{lab}")
+                else:
+                    ticks.append((bs.distance[i], lab))
+        return BandPath(np.asarray(bs.distance), e, ticks, float(bs.efermi), "1/Angstrom (pymatgen)", "vasp", str(path))
+    if code == "qe":
+        ev = _eig_qe(path)
+        from ase.io import read
+
+        atoms = read(str(path), format="espresso-out", index=-1)
+        # ASE returns k-points in Cartesian 1/Angstrom units without 2*pi
+        k = np.asarray(atoms.calc.get_ibz_k_points(), float) @ atoms.cell.reciprocal()
+        dist = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(k, axis=0), axis=1))]) * 2 * np.pi
+        return BandPath(dist, ev.energies, [], ev.efermi, "1/Angstrom", "qe", str(path))
+    if code == "siesta":
+        return _bands_siesta(path)
+    raise ValueError(f"band structures are not available for {code}")
+
+
+def _bands_siesta(path: Path) -> BandPath:
+    """SIESTA BandLines .bands file: E_F; k range; E range; nb nspin nk; then per k: k e(1..nb*nspin); then labels."""
+    tokens = path.read_text().split("\n")
+    it = iter(tokens)
+    efermi = float(next(it).split()[0])
+    next(it)
+    next(it)
+    nb, nspin, nk = (int(x) for x in next(it).split()[:3])
+    rest = " ".join(it).split()
+    need = nk * (1 + nb * nspin)
+    vals = np.array(rest[:need], float).reshape(nk, 1 + nb * nspin)
+    dist = vals[:, 0]
+    e = vals[:, 1:].reshape(nk, nspin, nb).transpose(1, 0, 2)
+    ticks = []
+    tail = rest[need:]
+    if tail:
+        nlab = int(tail[0])
+        lab_text = " ".join(tail[1:])
+        for m in re.finditer(r"(-?\d+\.?\d*(?:[Ee][-+]?\d+)?)\s+'([^']*)'", lab_text):
+            ticks.append((float(m.group(1)), m.group(2).strip().replace("Gamma", "Γ")))
+        ticks = ticks[:nlab]
+    return BandPath(dist, e, ticks, efermi, "1/Bohr (SIESTA)", "siesta", str(path))
+
+
+# ----------------------------------------------------------------------------- projected DOS
+
+
+def read_projected_dos(path, code: str | None = None) -> ProjectedDOS:
+    """VASP vasprun.xml (element-resolved), QE projwfc.x prefix (directory of *.pdos_atm#* files),
+    or SIESTA .PDOS (element-resolved sums)."""
+    path = Path(path)
+    if code is None:
+        code = "qe" if path.is_dir() or ".pdos" in path.name.lower() and not path.name.endswith(".PDOS") else detect_code(path)
+    if code == "vasp":
+        from pymatgen.io.vasp.outputs import Vasprun
+
+        vr = Vasprun(str(path), parse_potcar_file=False)
+        cd = vr.complete_dos
+        spins = sorted(cd.densities, key=lambda s: -s.value)
+        total = np.array([cd.densities[s] for s in spins])
+        proj = {str(el): np.array([d.densities[s] for s in spins]) for el, d in cd.get_element_dos().items()}
+        return ProjectedDOS(np.asarray(cd.energies), total, proj, float(cd.efermi), "vasp", str(path))
+    if code == "qe":
+        return _pdos_qe(path)
+    if code == "siesta":
+        return _pdos_siesta(path)
+    raise ValueError(f"projected DOS is not available for {code}")
+
+
+def _pdos_qe(path: Path) -> ProjectedDOS:
+    """projwfc.x output files <prefix>.pdos_atm#N(El)_wfc#M(l); summed per element and l."""
+    files = sorted(path.glob("*.pdos_atm#*")) if path.is_dir() else sorted(path.parent.glob(path.name + "*"))
+    if not files:
+        raise ValueError(f"no *.pdos_atm#* files for {path}")
+    pat = re.compile(r"pdos_atm#\d+\((\w+)\)_wfc#\d+\((\w)\)")
+    energies, proj, nspin = None, {}, 1
+    for f in files:
+        m = pat.search(f.name)
+        if not m:
+            continue
+        with open(f) as fh:
+            header = fh.readline()
+        data = np.loadtxt(f, comments="#")
+        e = data[:, 0]
+        if energies is None:
+            energies = e
+        spin_pol = "ldosup" in header
+        nspin = 2 if spin_pol else 1
+        ld = data[:, 1:3] if spin_pol else data[:, 1:2]
+        key = f"{m.group(1)} {m.group(2)}"
+        dens = ld.T  # [nspin, ne]
+        proj[key] = proj.get(key, 0) + dens
+    tot_files = list(path.glob("*.pdos_tot")) if path.is_dir() else []
+    total = None
+    if tot_files:
+        data = np.loadtxt(tot_files[0], comments="#")
+        total = (data[:, 1:3] if nspin == 2 else data[:, 1:2]).T
+    return ProjectedDOS(energies, total, proj, None, "qe", str(path))
+
+
+def _pdos_siesta(path: Path) -> ProjectedDOS:
+    import xml.etree.ElementTree as ET
+
+    root = ET.parse(path).getroot()
+    nspin = int(root.findtext("nspin").strip())
+    energies = np.array(root.findtext("energy_values").split(), float)
+    efermi = root.findtext("fermi_energy")
+    proj, total = {}, np.zeros((nspin, energies.size))
+    lname = "spdfg"
+    for orb in root.iter("orbital"):
+        d = np.array(orb.findtext("data").split(), float).reshape(energies.size, nspin).T
+        key = f"{orb.get('species').strip()} {lname[int(orb.get('l'))]}"
+        proj[key] = proj.get(key, 0) + d
+        total += d
+    return ProjectedDOS(energies, total, proj, float(efermi) if efermi else None, "siesta", str(path))
+
+
+# ----------------------------------------------------------------------------- broadening
+
+
+def broadened_dos(ev: Eigenvalues, sigma=0.05, emin=None, emax=None, npts=2000):
+    """Total DOS (states/eV per spin) from eigenvalues: sum_k w_k sum_n G(E - e_nk; sigma).
+
+    For molecular codes each orbital counts once (w = 1). Returns (E, dos[nspin, npts]).
+    """
+    e = ev.energies
+    lo = (np.nanmin(e) - 5 * sigma) if emin is None else emin
+    hi = (np.nanmax(e) + 5 * sigma) if emax is None else emax
+    grid = np.linspace(lo, hi, npts)
+    w = ev.weights if ev.weights is not None else np.full(e.shape[1], 1.0 / e.shape[1])
+    out = np.zeros((e.shape[0], npts))
+    norm = 1.0 / (sigma * np.sqrt(2 * np.pi))
+    for s in range(e.shape[0]):
+        for k in range(e.shape[1]):
+            x = (grid[:, None] - e[s, k][None, :]) / sigma
+            out[s] += w[k] * norm * np.exp(-0.5 * x * x).sum(axis=1)
+    return grid, out

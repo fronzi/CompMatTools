@@ -53,6 +53,11 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | [`plot_energy_levels`](#plot-energy-levels) | `VASPtools/plot_energy_levels.py` | VASP | ok | Kohn-Sham eigenvalues per spin channel from EIGENVAL, referenced to a Fermi energy, with the value annotated on each level. |
 | [`plot_pdos_template`](#plot-pdos-template) | `VASPtools/plot_pdos_template.py` | VASP | ok | Publication pDOS for one or several systems: built-in vasprun.xml/DOSCAR parser, user-defined element/orbital groups, spin-mirrored panels, magnification shown in the legend, antiferromagnetic sublattices from OUTCAR moments, and band centre over an explicit, always-reported energy window. |
 | [`bond_angle_histograms`](#bond-angle-histograms) | `VASPtools/radial_distr_funct.py` | VASP | ok | Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR. |
+| [`electronic_gap`](#electronic-gap) | `multicode/electronic_gap.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | ok | Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported output, per spin and overall, with the smallest direct gap on the sampled k-points. |
+| [`dos_plot`](#dos-plot) | `multicode/dos_plot.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | ok | Density of states for any supported code: total DOS from the eigenvalues (Gaussian broadening, k-point weights), with projected DOS where the code writes it (VASP vasprun.xml, QE projwfc.x files, SIESTA .PDOS). |
+| [`band_structure`](#band-structure) | `multicode/band_structure.py` | VASP, QuantumESPRESSO, SIESTA | ok | Band structure along a k-path for VASP, QE or SIESTA, with the gap shaded, VBM/CBM marked and the gap value and type (direct/indirect) printed; optional DOS side panel from any eigenvalue file on the same reference. |
+| [`energy_levels`](#energy-levels) | `multicode/energy_levels.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | ok | Kohn-Sham / molecular-orbital level diagram near the gap at one k-point, per spin, for any supported code: thick bars occupied, thin bars empty, degenerate levels side by side (xN), energies relative to the HOMO, E_F or a given value. |
+| [`vibrational_spectrum`](#vibrational-spectrum) | `multicode/vibrational_spectrum.py` | ORCA, Gaussian16, QuantumESPRESSO, VASP | ok | IR (and Raman, when the code prints it) spectrum: Lorentzian-broadened sticks, strongest peaks labelled, intensities in each code's own units. |
 
 ## omp_parallelism
 
@@ -754,3 +759,90 @@ Gaussian-broadened histograms of interatomic distances per element pair (bond-le
   - Debug prints removed (one per atom pair, and 'stop' at import).
   - Figures are saved (PDF and PNG) instead of only shown; --show opens them; --no-plot skips them.
   - Options for all parameters that were hard-coded (sigma, ranges, species, cutoff).
+
+## electronic_gap
+
+`multicode/electronic_gap.py` · python · electronic-structure · status: **ok**
+
+Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported output, per spin and overall, with the smallest direct gap on the sampled k-points. One call can mix files from different codes.
+
+- **Run:** `python multicode/electronic_gap.py vasprun.xml pw.out siesta.EIG mol.out mol.log --json gaps.json`
+- **Inputs:** VASP vasprun.xml, OUTCAR or EIGENVAL; QE pw.x output; SIESTA <label>.EIG (+ <label>.KP); ORCA output; Gaussian 16 log. Code detected from the file or set with --code.
+- **Outputs:** Gaps to stdout; with --json, per file: gap_eV, HOMO_or_VBM_eV, LUMO_or_CBM_eV, E_F_eV, per-spin values and direct gaps.
+- **Python packages:** numpy, pymatgen, ase
+- **External programs:** -
+- **Status detail:** Run on real files shipped with ASE: VASP vasprun_dfpt.xml (5.4988 eV, the value pymatgen's own get_band_gap gives), VASP OUTCAR_example_1, SIESTA siesta.EIG. The QE, ORCA and Gaussian readers have not been run on real outputs here.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Known issues:**
+  - QE pw.x output prints no occupations by default: occupied = E <= E_F, which is ambiguous for metals and for 'highest occupied level' runs with empty bands at E_F.
+  - Gap on the k-points in the file only.
+
+## dos_plot
+
+`multicode/dos_plot.py` · python · electronic-structure · status: **ok**
+
+Density of states for any supported code: total DOS from the eigenvalues (Gaussian broadening, k-point weights), with projected DOS where the code writes it (VASP vasprun.xml, QE projwfc.x files, SIESTA .PDOS). Gap shaded and labelled. For ORCA and Gaussian, the broadened orbital spectrum.
+
+- **Run:** `python multicode/dos_plot.py vasprun.xml --pdos vasprun.xml --sigma 0.1 --window -6 6 --style both`
+- **Inputs:** Eigenvalue file (as for electronic_gap).; Optional --pdos: vasprun.xml, a directory of QE *.pdos_atm#* files, or <label>.PDOS.
+- **Outputs:** <out>.pdf/.png (both styles with --style both), <out>.caveats.txt, provenance; with --json, the reference, sigma and band edges.
+- **Python packages:** numpy, matplotlib, pymatgen, ase
+- **External programs:** -
+- **Status detail:** Run on ASE's VASP vasprun_dfpt.xml; figures checked by eye in both styles. QE projwfc and SIESTA PDOS readers not run on real files.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Known issues:**
+  - The total DOS is Gaussian-broadened, not tetrahedron-integrated; peak heights depend on sigma and the k-mesh.
+  - Projected DOS is drawn as written by the code, with that code's own smearing.
+
+## band_structure
+
+`multicode/band_structure.py` · python · electronic-structure · status: **ok**
+
+Band structure along a k-path for VASP, QE or SIESTA, with the gap shaded, VBM/CBM marked and the gap value and type (direct/indirect) printed; optional DOS side panel from any eigenvalue file on the same reference.
+
+- **Run:** `python multicode/band_structure.py vasprun.xml --kpoints KPOINTS --dos scf/vasprun.xml --window -4 4 --style both`
+- **Inputs:** VASP line-mode vasprun.xml (+ KPOINTS for labels); QE pw.x 'bands' output (labels via --labels/--label-index); SIESTA <label>.bands (BandLines).; Optional --dos: eigenvalue file of the same system.
+- **Outputs:** <out>.pdf/.png, caveats, provenance; with --json, reference, gap_eV, gap_kind, VBM/CBM energies and path ticks.
+- **Python packages:** numpy, matplotlib, pymatgen, ase
+- **External programs:** -
+- **Status detail:** Layout checked by eye on analytic test bands in both styles. Not run on a real band-structure file here (no VASP line-mode, QE bands or SIESTA .bands file is available locally).
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Known issues:**
+  - ORCA and Gaussian have no band structure (molecular codes).
+  - QE pw.x output does not name high-symmetry points; give them with --labels and --label-index.
+  - The SIESTA .bands path coordinate is kept in the units SIESTA writes; the axis says so.
+
+## energy_levels
+
+`multicode/energy_levels.py` · python · electronic-structure · status: **ok**
+
+Kohn-Sham / molecular-orbital level diagram near the gap at one k-point, per spin, for any supported code: thick bars occupied, thin bars empty, degenerate levels side by side (xN), energies relative to the HOMO, E_F or a given value.
+
+- **Run:** `python multicode/energy_levels.py OUTCAR --code vasp --below 4 --above 4 --style both`
+- **Inputs:** Eigenvalue file (as for electronic_gap).
+- **Outputs:** <out>.pdf/.png, caveats, provenance; with --json, the levels and degenerate groups with occupations.
+- **Python packages:** numpy, matplotlib, pymatgen, ase
+- **External programs:** -
+- **Status detail:** Run on ASE's VASP OUTCAR_example_1 and SIESTA siesta.EIG; figures checked by eye.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Known issues:**
+  - Levels within 0.01 eV are grouped as degenerate.
+  - Periodic codes: grey regions mark energies beyond the levels drawn, not computed band edges.
+
+## vibrational_spectrum
+
+`multicode/vibrational_spectrum.py` · python · spectroscopy · status: **ok**
+
+IR (and Raman, when the code prints it) spectrum: Lorentzian-broadened sticks, strongest peaks labelled, intensities in each code's own units. VASP: IR intensities computed from the Born charges and dynamical-matrix eigenvectors in vasprun.xml.
+
+- **Run:** `python multicode/vibrational_spectrum.py molecule.log --fwhm 15 --style both --json vib.json`
+- **Inputs:** ORCA output with IR/RAMAN SPECTRUM; Gaussian 16 freq log; QE dynmat.x output; VASP vasprun.xml of an IBRION = 7/8 run with LEPSILON.
+- **Outputs:** <out>.pdf/.png, caveats, provenance; with --json, the mode table and imaginary modes.
+- **Python packages:** numpy, matplotlib
+- **External programs:** -
+- **Status detail:** Layout checked on a hand-written excerpt in the Gaussian layout. None of the four readers has been run on a real output here.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Known issues:**
+  - SIESTA (vibra) is not supported: it prints no IR intensities.
+  - Intensities from different codes are in different units and are not comparable on an absolute scale.
+  - VASP: the sign convention of the dynmat eigenvalues and the eV/(A^2 amu) unit are assumed (frequency = sqrt(-eigenvalue) x 521.47 cm^-1, the factor derived from SI constants); check against the OUTCAR frequencies on a real run.

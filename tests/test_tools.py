@@ -34,7 +34,7 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
 TOOLS = CATALOG["tools"]
-TOOL_DIRS = ["VASPtools", "ORCA", "gaussian16", "HPCbenchmarking", "scripts"]
+TOOL_DIRS = ["VASPtools", "ORCA", "gaussian16", "HPCbenchmarking", "scripts", "multicode"]
 LANGUAGE_OF_SUFFIX = {".py": "python", ".sh": "bash", ".ipynb": "notebook"}
 REQUIRED_KEYS = {
     "id", "path", "language", "codes", "category", "purpose", "inputs", "outputs", "dependencies",
