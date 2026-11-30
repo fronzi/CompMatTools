@@ -1091,7 +1091,29 @@ def _demo():
 # CLI
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _cli():
+def result_dict(r: HRResult) -> dict:
+    """HRResult as a flat dict with units in the key names (None where not computed)."""
+    stokes = (r.E_rel_es + r.E_rel_gs) if (r.E_rel_es is not None and r.E_rel_gs is not None) else None
+    return {
+        "ZPL_eV": r.ZPL, "E_abs_vertical_eV": r.E_abs, "E_em_vertical_eV": r.E_em,
+        "E_rel_ES_eV": r.E_rel_es, "E_rel_GS_eV": r.E_rel_gs, "Stokes_shift_eV": stokes,
+        "S_abs_energy_method": r.S_abs, "S_em_energy_method": r.S_em, "hbar_omega_eff_eV": r.omega_eff_eV,
+        "delta_Q_amu05_A": r.delta_Q, "S_displacement_method": r.S_disp,
+        "S_mode_resolved_total": r.S_total_modes, "hbar_omega_HR_weighted_eV": r.omega_eff_from_modes,
+        "S_modes": r.S_modes, "hbar_omega_modes_eV": r.omega_modes,
+    }
+
+
+HR_ASSUMPTIONS = [
+    "One-dimensional configuration-coordinate model with harmonic potential surfaces; the energy method assumes one effective phonon energy (S = E_rel / hbar*omega_eff).",
+    "Displacement method: S = omega_eff * dQ^2 / (2 hbar) with dQ from the mass-weighted difference of the two relaxed geometries.",
+    "Mode-resolved S_k uses Gamma-point phonons of the supercell (phonon OUTCAR or dynmat output).",
+    "The excited state is whatever the excited-state calculation constrained (e.g. Delta-SCF occupations); the script does not check it.",
+    "No benchmark against a system with a known answer is in this repository.",
+]
+
+
+def _cli(argv=None):
     import argparse
 
     parser = argparse.ArgumentParser(
@@ -1126,6 +1148,8 @@ Examples (QE):
     v.add_argument("--omega",         type=float, default=None,
                    help="Effective phonon energy ħω_eff  [eV]")
     v.add_argument("--plot",          action="store_true")
+    v.add_argument("--json", dest="json_out", metavar="FILE",
+                   help="write the results (units in key names), inputs and assumptions to FILE, plus FILE.provenance.json")
 
     # ── QE subcommand ────────────────────────────────────────────────────────
     q = sub.add_parser("qe")
@@ -1136,11 +1160,13 @@ Examples (QE):
     q.add_argument("--dynmat",        default=None)
     q.add_argument("--omega",         type=float, default=None)
     q.add_argument("--plot",          action="store_true")
+    q.add_argument("--json", dest="json_out", metavar="FILE",
+                   help="write the results (units in key names), inputs and assumptions to FILE, plus FILE.provenance.json")
 
     # ── demo ─────────────────────────────────────────────────────────────────
     sub.add_parser("demo")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.code == "demo" or args.code is None:
         _demo()
@@ -1168,10 +1194,28 @@ Examples (QE):
         )
 
     print(result.summary())
+    if args.json_out:
+        try:
+            from compmattools.provenance import write_summary
+        except ImportError:  # running from a clone without `pip install`, or with an older install
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
+                del sys.modules[_m]
+            from compmattools.provenance import write_summary
+        if args.code == "vasp":
+            inputs = [args.gs_poscar, args.es_poscar, args.gs_outcar, args.es_outcar,
+                      args.gs_sp_outcar, args.es_sp_outcar, args.phonon_outcar]
+        else:
+            inputs = [args.gs_output, args.es_output, args.gs_sp_output, args.es_sp_output, args.dynmat]
+        write_summary(args.json_out, "huang_rhys", __file__, results=result_dict(result),
+                      inputs=[f for f in inputs if f], assumptions=HR_ASSUMPTIONS, argv=argv)
     if args.plot and HAS_MPL:
         HRPlotter.configuration_coordinate_diagram(result)
         if result.S_modes is not None:
             HRPlotter.spectral_function(result)
+
+
+main = _cli
 
 
 if __name__ == "__main__":

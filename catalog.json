@@ -153,25 +153,32 @@
     },
     {
       "id": "g16_homo_lumo_gap",
-      "path": "gaussian16/g16-get-band-gap.sh",
-      "language": "bash",
+      "path": "gaussian16/g16_homo_lumo_gap.py",
+      "language": "python",
       "codes": ["Gaussian16"],
       "category": "electronic-structure",
-      "purpose": "Read alpha and beta HOMO/LUMO eigenvalues after the last 'SCF Done' in a Gaussian 16 log; print the HOMO-LUMO gap and the two spin-flip gaps in Ha and eV (1 Ha = 27.2114 eV).",
-      "inputs": ["Gaussian 16 .log file."],
-      "outputs": ["Text on stdout."],
-      "dependencies": {"python": [], "external": ["bash", "awk", "bc"]},
-      "usage": "bash gaussian16/g16-get-band-gap.sh molecule.log",
-      "cli": "argv",
+      "purpose": "HOMO, LUMO and HOMO-LUMO gap (Ha and eV) from a Gaussian 16 log file, using the orbital energies after the last 'SCF Done'. For open-shell runs also the beta gap, the overall gap (lowest LUMO minus highest HOMO) and the two spin-flip gaps.",
+      "inputs": ["Gaussian 16 log file."],
+      "outputs": ["Gaps to stdout; with --json, Alpha/Beta HOMO_Ha, LUMO_Ha, gap_eV, overall gap_eV and spin-flip gaps."],
+      "dependencies": {"python": [], "external": []},
+      "usage": "python gaussian16/g16_homo_lumo_gap.py molecule.log --json gap.json   # or: bash gaussian16/g16-get-band-gap.sh molecule.log",
+      "cli": "argparse",
       "edit_before_use": [],
       "status": "ok",
-      "status_detail": "Shell syntax checks with bash -n.",
-      "known_issues": [],
+      "status_detail": "Same numbers as the original shell script on a hand-written log excerpt in the Gaussian layout (format check, not a real calculation). Not run on a real Gaussian log here.",
+      "known_issues": [
+        "Orbital (Kohn-Sham or Hartree-Fock) gaps, not optical or fundamental gaps.",
+        "1 Ha = 27.2114 eV as in the original (CODATA 2018 gives 27.211386 eV; the difference is below 1e-6 relative)."
+      ],
       "version_constraints": {},
-      "import_safe": null,
-      "json_output": false,
-      "changes": [],
-      "wrappers": []
+      "import_safe": true,
+      "json_output": true,
+      "changes": [
+        "Reimplemented in Python with --json; the old shell path is now a wrapper that calls it (needs python3 instead of awk and bc).",
+        "Eigenvalues are matched by their five decimals, so values that Gaussian prints run together (e.g. -10.12345-10.12340) are read correctly; the shell version passed them to bc as one string.",
+        "The LUMO is the first virtual eigenvalue even when that line has fewer than five values; the shell version took field NF-4, which is then a label."
+      ],
+      "wrappers": ["gaussian16/g16-get-band-gap.sh"]
     },
     {
       "id": "vesta_render_wavefunctions",
@@ -579,7 +586,7 @@
       "inputs": ["VASP: ground- and excited-state CONTCAR/OUTCAR, optional cross single-point OUTCARs, optional IBRION = 6 phonon OUTCAR. QE: the matching .out files and an optional dynmat output."],
       "outputs": ["Summary on stdout; with --plot, configuration-coordinate diagram and spectral function figures."],
       "dependencies": {"python": ["numpy", "matplotlib (optional, for --plot)", "ase (optional; built-in parsers otherwise)"], "external": []},
-      "usage": "python VASPtools/Huang-Rhys.py vasp --gs-poscar gs/CONTCAR --es-poscar es/CONTCAR --gs-outcar gs/OUTCAR --es-outcar es/OUTCAR [--gs-sp-outcar gs_sp/OUTCAR --es-sp-outcar es_sp/OUTCAR] [--phonon-outcar phonons/OUTCAR] [--omega 0.065] [--plot]",
+      "usage": "python VASPtools/Huang-Rhys.py vasp --gs-poscar gs/CONTCAR --es-poscar es/CONTCAR --gs-outcar gs/OUTCAR --es-outcar es/OUTCAR [--gs-sp-outcar gs_sp/OUTCAR --es-sp-outcar es_sp/OUTCAR] [--phonon-outcar phonons/OUTCAR] [--omega 0.065] [--plot] [--json hr.json]",
       "cli": "argparse",
       "edit_before_use": [],
       "status": "ok",
@@ -591,8 +598,8 @@
       ],
       "version_constraints": {},
       "import_safe": true,
-      "json_output": false,
-      "changes": [],
+      "json_output": true,
+      "changes": ["--json writes ZPL_eV, S_abs_energy_method, S_em_energy_method, hbar_omega_eff_eV, delta_Q_amu05_A, S_displacement_method, S_mode_resolved_total and the mode arrays, with assumptions and provenance (vasp and qe subcommands; not the demo)."],
       "wrappers": []
     },
     {

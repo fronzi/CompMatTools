@@ -39,7 +39,7 @@ LANGUAGE_OF_SUFFIX = {".py": "python", ".sh": "bash", ".ipynb": "notebook"}
 REQUIRED_KEYS = {
     "id", "path", "language", "codes", "category", "purpose", "inputs", "outputs", "dependencies",
     "usage", "cli", "edit_before_use", "status", "status_detail", "known_issues",
-    "version_constraints", "import_safe",
+    "version_constraints", "import_safe", "json_output", "changes", "wrappers",
 }
 # Known syntax errors (tool id -> line). If one of these starts to parse, the script was
 # fixed: update its status in catalog.json and remove it from here.
@@ -114,7 +114,7 @@ def test_catalogue_matches_files_on_disk():
         for p in (ROOT / d).rglob("*")
         if p.suffix in LANGUAGE_OF_SUFFIX and not ({"__pycache__", ".ipynb_checkpoints"} & set(p.parts))
     }
-    in_catalogue = {t["path"] for t in TOOLS}
+    in_catalogue = {t["path"] for t in TOOLS} | {w for t in TOOLS for w in t["wrappers"]}
     assert on_disk - in_catalogue == set(), "scripts missing from catalog.json"
     assert in_catalogue - on_disk == set(), "catalog.json lists files that do not exist"
 
@@ -225,6 +225,28 @@ def test_import_safe_script_loads_as_module(t, monkeypatch, tmp_path):
 def test_shell_script_syntax(t):
     r = subprocess.run(["bash", "-n", str(ROOT / t["path"])], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+@pytest.mark.parametrize("wrapper", [w for t in TOOLS for w in t["wrappers"] if w.endswith(".sh")])
+def test_wrapper_syntax(wrapper):
+    r = subprocess.run(["bash", "-n", str(ROOT / wrapper)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.parametrize("t", params(lambda t: t["status"] != "broken"))
+def test_ok_tools_need_no_source_edits(t):
+    assert t["edit_before_use"] == [], "rule: paths and settings are arguments, not source edits"
+
+
+@pytest.mark.parametrize("t", params(lambda t: t["language"] == "python"))
+def test_python_tools_are_import_safe(t):
+    assert t["import_safe"] is True
+
+
+@pytest.mark.parametrize("t", params(lambda t: t["json_output"] and t["status"] != "broken"))
+def test_json_tools_offer_the_option(t):
+    assert "add_json_argument" in source(t) or "\"--json\"" in source(t), "catalogue says --json but the script does not define it"
 
 
 @pytest.mark.parametrize("t", params(lambda t: t["language"] == "notebook"))

@@ -22,7 +22,7 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | [`speedup_efficiency_multiple_nodes`](#speedup-efficiency-multiple-nodes) | `HPCbenchmarking/speedup_efficiency_multiple_nodes.py` | VASP | ok | Speed-up, efficiency and SCF time versus number of CPUs, one curve per node count (1, 2, 4 nodes). |
 | [`orca_ir_raman`](#orca-ir-raman) | `ORCA/IR_Raman_extract_plot.py` | ORCA | ok | Parse the IR SPECTRUM and RAMAN SPECTRUM blocks of an ORCA frequency output and plot both with Lorentzian broadening. |
 | [`orca_homo_lumo_cubes`](#orca-homo-lumo-cubes) | `ORCA/gen_homo_lumo_auto.sh` | ORCA | ok | Find the HOMO and LUMO indices from an ORCA output and drive orca_plot non-interactively to write cube files for both orbitals. |
-| [`g16_homo_lumo_gap`](#g16-homo-lumo-gap) | `gaussian16/g16-get-band-gap.sh` | Gaussian16 | ok | Read alpha and beta HOMO/LUMO eigenvalues after the last 'SCF Done' in a Gaussian 16 log; print the HOMO-LUMO gap and the two spin-flip gaps in Ha and eV (1 Ha = 27.2114 eV). |
+| [`g16_homo_lumo_gap`](#g16-homo-lumo-gap) | `gaussian16/g16_homo_lumo_gap.py` | Gaussian16 | ok | HOMO, LUMO and HOMO-LUMO gap (Ha and eV) from a Gaussian 16 log file, using the orbital energies after the last 'SCF Done'. |
 | [`vesta_render_wavefunctions`](#vesta-render-wavefunctions) | `scripts/mkimages.sh` | VASP, VESTA | ok | Batch-render every *.vasp volumetric file in the working directory to PNG with VESTA (rotated 90 degrees about x). |
 | [`poscar_layer_distances`](#poscar-layer-distances) | `VASPtools/poscar-interlayer-distances.py` | VASP | ok | Group atoms into z-layers and list, ranked, the interatomic distances within each layer (minimum image), grouping equal distances within a tolerance. |
 | [`bandgap_collect`](#bandgap-collect) | `VASPtools/BandGap_collect_save.py` | VASP | ok | Walk the working directory recursively, read every vasprun.xml, and collect the band gap and whether it is direct. |
@@ -147,16 +147,25 @@ Find the HOMO and LUMO indices from an ORCA output and drive orca_plot non-inter
 
 ## g16_homo_lumo_gap
 
-`gaussian16/g16-get-band-gap.sh` · bash · electronic-structure · status: **ok**
+`gaussian16/g16_homo_lumo_gap.py` · python · electronic-structure · status: **ok**
 
-Read alpha and beta HOMO/LUMO eigenvalues after the last 'SCF Done' in a Gaussian 16 log; print the HOMO-LUMO gap and the two spin-flip gaps in Ha and eV (1 Ha = 27.2114 eV).
+HOMO, LUMO and HOMO-LUMO gap (Ha and eV) from a Gaussian 16 log file, using the orbital energies after the last 'SCF Done'. For open-shell runs also the beta gap, the overall gap (lowest LUMO minus highest HOMO) and the two spin-flip gaps.
 
-- **Run:** `bash gaussian16/g16-get-band-gap.sh molecule.log`
-- **Inputs:** Gaussian 16 .log file.
-- **Outputs:** Text on stdout.
+- **Run:** `python gaussian16/g16_homo_lumo_gap.py molecule.log --json gap.json   # or: bash gaussian16/g16-get-band-gap.sh molecule.log`
+- **Inputs:** Gaussian 16 log file.
+- **Outputs:** Gaps to stdout; with --json, Alpha/Beta HOMO_Ha, LUMO_Ha, gap_eV, overall gap_eV and spin-flip gaps.
 - **Python packages:** -
-- **External programs:** bash, awk, bc
-- **Status detail:** Shell syntax checks with bash -n.
+- **External programs:** -
+- **Status detail:** Same numbers as the original shell script on a hand-written log excerpt in the Gaussian layout (format check, not a real calculation). Not run on a real Gaussian log here.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Old paths kept as wrappers:** `gaussian16/g16-get-band-gap.sh`
+- **Known issues:**
+  - Orbital (Kohn-Sham or Hartree-Fock) gaps, not optical or fundamental gaps.
+  - 1 Ha = 27.2114 eV as in the original (CODATA 2018 gives 27.211386 eV; the difference is below 1e-6 relative).
+- **Changed from the original script:**
+  - Reimplemented in Python with --json; the old shell path is now a wrapper that calls it (needs python3 instead of awk and bc).
+  - Eigenvalues are matched by their five decimals, so values that Gaussian prints run together (e.g. -10.12345-10.12340) are read correctly; the shell version passed them to bc as one string.
+  - The LUMO is the first virtual eigenvalue even when that line has fewer than five values; the shell version took field NF-4, which is then a label.
 
 ## vesta_render_wavefunctions
 
@@ -449,16 +458,19 @@ Fetch every Materials Project entry in a chemical system (default Si-Li-C-O) and
 
 Huang-Rhys factor S and effective phonon energy for an optical transition: energy method (four single-point energies), displacement method (Delta Q between relaxed ground and excited states) and mode-resolved method (projection on phonon eigenvectors).
 
-- **Run:** `python VASPtools/Huang-Rhys.py vasp --gs-poscar gs/CONTCAR --es-poscar es/CONTCAR --gs-outcar gs/OUTCAR --es-outcar es/OUTCAR [--gs-sp-outcar gs_sp/OUTCAR --es-sp-outcar es_sp/OUTCAR] [--phonon-outcar phonons/OUTCAR] [--omega 0.065] [--plot]`
+- **Run:** `python VASPtools/Huang-Rhys.py vasp --gs-poscar gs/CONTCAR --es-poscar es/CONTCAR --gs-outcar gs/OUTCAR --es-outcar es/OUTCAR [--gs-sp-outcar gs_sp/OUTCAR --es-sp-outcar es_sp/OUTCAR] [--phonon-outcar phonons/OUTCAR] [--omega 0.065] [--plot] [--json hr.json]`
 - **Inputs:** VASP: ground- and excited-state CONTCAR/OUTCAR, optional cross single-point OUTCARs, optional IBRION = 6 phonon OUTCAR. QE: the matching .out files and an optional dynmat output.
 - **Outputs:** Summary on stdout; with --plot, configuration-coordinate diagram and spectral function figures.
 - **Python packages:** numpy, matplotlib (optional, for --plot), ase (optional; built-in parsers otherwise)
 - **External programs:** -
 - **Status detail:** Command-line interface; --help works.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
   - Run with no subcommand, or with 'demo', it computes on random synthetic structures (np.random, seed 42). Those numbers are illustrative only and must never be reported as results.
   - The demo docstring says 215 atoms; the code uses N = 64.
   - The header calls the file auto-generated. No benchmark against a system with a known answer is in this repository: validate before production use.
+- **Changed from the original script:**
+  - --json writes ZPL_eV, S_abs_energy_method, S_em_energy_method, hbar_omega_eff_eV, delta_Q_amu05_A, S_displacement_method, S_mode_resolved_total and the mode arrays, with assumptions and provenance (vasp and qe subcommands; not the demo).
 
 ## umap_projection
 
