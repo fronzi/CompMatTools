@@ -320,13 +320,13 @@ Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kB
 - **Outputs:** Cij.csv (GPa) and output.csv in --outdir (default: the OUTCAR's directory), each with a .provenance.json; with --directional, YoungsModulus.eps and LinearCompress.eps; with --json, K_Voigt_GPa, K_Reuss_GPa, G_Voigt_GPa, G_Reuss_GPa, K_VRH_GPa, G_VRH_GPa, poisson_ratio_isotropic and Cij_GPa.
 - **Python packages:** numpy, pandas, matplotlib
 - **External programs:** -
-- **Status detail:** Runs on an analytic isotropic tensor written in the OUTCAR block format (K = 100 GPa, G = 50 GPa). K_Voigt, K_Reuss and G_Reuss are returned exactly; G_Voigt is not: see known issues.
+- **Status detail:** moduli() is checked by tests/test_elastic_moduli.py against closed forms (isotropic tensors from K and G; a cubic tensor): a validation, nothing fitted. The OUTCAR reader was run only on an analytic tensor written in the OUTCAR block format, not on a real OUTCAR, so the tool is not marked validated yet.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
-  - G_Voigt is wrong. Line 'Gv = (4*(C11+C22+C33) - 4*(C12+C23+C31) + 3*(C44+C55+C66))/15' has a factor 4 on the first two sums; the Voigt average is ((C11+C22+C33) - (C12+C23+C31) + 3*(C44+C55+C66))/15. On the isotropic test tensor (K = 100, G = 50 GPa) the script gives G_Voigt = 110 GPa instead of 50, so G_VRH and the Poisson ratio are also wrong. Not fixed in this commit.
   - The directional functions index the compliance in Voigt order (xx, yy, zz, yz, xz, xy); VASP prints the tensor as XX YY ZZ XY YZ ZX. Bulk and shear moduli do not depend on this; the directional maps do. Unverified.
   - Every 7-column line with a two-letter first field after the first 'TOTAL ...' line is read; the script now stops unless exactly 6 rows are found.
 - **Changed from the original script:**
+  - G_Voigt formula corrected to ((C11+C22+C33) - (C12+C23+C31) + 3(C44+C55+C66))/15 (Hill 1952). The original had a factor 4 on the first two sums, which overestimates G_V by ((C11+C22+C33) - (C12+C23+C31))/5: for an isotropic tensor with K = 100 GPa and G = 50 GPa it gave G_V = 110 GPa, G_VRH = 80 GPa and Poisson ratio 0.184 instead of 50, 50 and 0.286. Every G_V, G_VRH and Poisson ratio computed with the old script is affected; K values are not.
   - np.float replaced by float (np.float was removed in NumPy 1.24; same meaning).
   - The summary table is built from an ordered list. The original built it from a Python set, which reorders the values, so the labels in output.csv could be attached to the wrong numbers.
   - OUTCAR path and output directory are arguments (were a placeholder plus a project sub-folder).
