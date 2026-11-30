@@ -64,13 +64,15 @@ def main(argv=None):
             continue
         results.append(r)
         hl = "HOMO/LUMO" if r["molecular"] else "VBM/CBM"
-        g = "n/a" if r["gap_eV"] is None else f"{r['gap_eV']:.4f} eV"
-        print(f"{f} [{r['code']}]: gap {g}; {hl} {r['HOMO_or_VBM_eV']} / {r['LUMO_or_CBM_eV']} eV")
+        fmt = lambda v: "n/a" if v is None else f"{v:.4f}"
+        print(f"{f} [{r['code']}]: gap {fmt(r['gap_eV'])} eV; {hl} {fmt(r['HOMO_or_VBM_eV'])} / {fmt(r['LUMO_or_CBM_eV'])} eV")
+        if r["gap_eV"] is None:
+            print("    no empty states in the file, so no gap")
         if r["n_spin"] == 2:
             for s, x in zip(("up", "down"), r["per_spin"]):
-                print(f"    spin {s}: gap {x['gap_eV']} eV (direct {x['direct_gap_eV']} eV)")
-        elif not r["molecular"]:
-            print(f"    smallest direct gap {r['per_spin'][0]['direct_gap_eV']} eV")
+                print(f"    spin {s}: gap {fmt(x['gap_eV'])} eV" + ("" if r["molecular"] else f" (direct {fmt(x['direct_gap_eV'])} eV)"))
+        elif not r["molecular"] and r["gap_eV"] is not None:
+            print(f"    smallest direct gap {fmt(r['per_spin'][0]['direct_gap_eV'])} eV")
     if a.json_out:
         write_summary(a.json_out, TOOL_ID, __file__, results={"gaps": results, "failed": failed},
                       inputs=[r["file"] for r in results], assumptions=ASSUMPTIONS, argv=argv)

@@ -33,15 +33,19 @@ CODES = ("vasp", "qe", "siesta", "orca", "gaussian")
 
 # What has been run on real program output (updated by hand when a fixture is added).
 READER_STATUS = {
-    "vasp:vasprun": "pymatgen Vasprun; run on ASE's vasprun_dfpt.xml test file",
-    "vasp:outcar": "ASE vasp-out reader; run on ASE's OUTCAR_example_1 test file",
-    "qe:pw": "ASE espresso-out reader; not run on a real pw.x output in this repository",
-    "siesta:eig": "ASE OutputReader.read_eigenvalues; run on ASE's siesta.EIG test file",
+    "vasp:vasprun": "pymatgen Vasprun; run on ASE's vasprun_dfpt.xml and pymatgen's vasprun_Si_bands / magmom_ldau (gaps equal pymatgen's)",
+    "vasp:outcar": "ASE vasp-out reader; run on ASE's OUTCAR_example_1",
+    "qe:pw": "ASE espresso-out reader; run on pymatgen's Si.pwscf.out (k-points, weights and E_F as printed)",
+    "siesta:eig": "ASE OutputReader.read_eigenvalues; run on ASE's siesta.EIG",
     "siesta:bands": "parsed here (BandLines format); not run on a real file",
-    "orca:out": "parsed here (ORBITAL ENERGIES block); not run on a real ORCA output",
-    "gaussian:log": "parsed here (occ./virt. eigenvalues after the last SCF Done); checked only against the original shell script",
+    "orca:out": "parsed here (ORBITAL ENERGIES block); run on cclib's ORCA 6.0 dvb outputs (occupied count = NEL)",
+    "gaussian:log": "parsed here; run on cclib's Gaussian 16 dvb outputs (occupied counts = alpha/beta electrons)",
     "qe:projwfc": "parsed here (projwfc.x *.pdos_atm#* files); not run on a real file",
     "siesta:pdos": "parsed here (.PDOS XML); not run on a real file",
+    "vib:orca": "run on cclib's ORCA 5.0 and 6.0 dvb IR/Raman outputs",
+    "vib:gaussian": "run on cclib's Gaussian 16 dvb Raman output",
+    "vib:vasp": "run on pymatgen's vasprun.dfpt.phonon (frequencies; that run has no Born charges, so IR intensities are untested)",
+    "vib:qe_dynmat": "not run on a real file",
 }
 
 
@@ -96,9 +100,15 @@ class Eigenvalues:
                 homos.append(homo)
             if lumo is not None:
                 lumos.append(lumo)
+        if homos:
+            out["HOMO_eV"] = max(homos)
+        if lumos:
+            out["LUMO_eV"] = min(lumos)
         if homos and lumos:
-            out["HOMO_eV"], out["LUMO_eV"] = max(homos), min(lumos)
             out["gap_eV"] = max(0.0, out["LUMO_eV"] - out["HOMO_eV"])
+        else:
+            out["gap_eV"] = None
+            out["note"] = "no empty (or no occupied) states in the file, so no gap"
         return out
 
 
@@ -130,7 +140,7 @@ def detect_code(path) -> str:
     """Guess the code from the file name, then from the first lines of the file."""
     p = Path(path)
     name = p.name.lower()
-    if name.endswith("vasprun.xml") or name in ("outcar", "eigenval", "doscar") or name.startswith(("outcar", "eigenval")):
+    if "vasprun" in name or name in ("outcar", "eigenval", "doscar") or name.startswith(("outcar", "eigenval", "kpoints")):
         return "vasp"
     if name.endswith((".eig", ".bands", ".pdos")):
         return "siesta"
@@ -169,7 +179,7 @@ def read_eigenvalues(path, code: str | None = None) -> Eigenvalues:
 
 
 def _eig_vasp(path: Path) -> Eigenvalues:
-    if path.name.endswith(".xml"):
+    if path.name.endswith((".xml", ".xml.gz", ".xml.bz2")) or "vasprun" in path.name:
         from pymatgen.io.vasp.outputs import Vasprun
 
         vr = Vasprun(str(path), parse_potcar_file=False)  # E_F is read with the DOS block
@@ -195,21 +205,24 @@ def _eig_vasp(path: Path) -> Eigenvalues:
 
 
 def _from_ase_calc(calc) -> Eigenvalues:
-    """Eigenvalues from an ASE single-point calculator (its .kpts list holds one entry per spin and k)."""
+    """Eigenvalues from an ASE single-point calculator. Its .kpts list holds one record per
+    (spin, k-point), spin-major; the record's .k is the k-vector in some ASE versions and an
+    index in others, so records are grouped by spin in list order."""
     nspin = calc.get_number_of_spins()
-    kpts = getattr(calc, "kpts", None) or []
+    kpts = list(getattr(calc, "kpts", None) or [])
     if not kpts:
         raise ValueError("no eigenvalues in this output")
-    nk = len(kpts) // nspin
-    by = {(kp.s, kp.k): kp for kp in kpts}
-    e = np.array([[by[(s, k)].eps_n for k in range(nk)] for s in range(nspin)], float)
+    per_spin = [[kp for kp in kpts if int(kp.s) == s] for s in range(nspin)]
+    nk = len(per_spin[0])
+    if any(len(x) != nk for x in per_spin):
+        raise ValueError("different numbers of k-points per spin")
+    e = np.array([[np.asarray(kp.eps_n, float) for kp in recs] for recs in per_spin])
+    w = np.array([kp.weight for kp in per_spin[0]], float)
     occ = None
-    if all(by[(s, k)].f_n is not None for s in range(nspin) for k in range(nk)):
-        occ = np.array([[by[(s, k)].f_n for k in range(nk)] for s in range(nspin)], float)
-        w = np.array([by[(0, k)].weight for k in range(nk)], float)
+    if all(kp.f_n is not None and len(kp.f_n) == len(kp.eps_n) for recs in per_spin for kp in recs):
+        occ = np.array([[np.asarray(kp.f_n, float) for kp in recs] for recs in per_spin])
         # ASE stores f_n multiplied by the k-point weight (and by 2 without spin); undo both
         occ = occ / w[None, :, None] / (2.0 if nspin == 1 else 1.0)
-    w = np.array([by[(0, k)].weight for k in range(nk)], float)
     ibz = calc.get_ibz_k_points()
     return Eigenvalues(e, occ, w / w.sum(), calc.get_fermi_level(), None if ibz is None else np.asarray(ibz, float))
 
@@ -254,7 +267,8 @@ def _eig_orca(path: Path) -> Eigenvalues:
     starts = [i for i, l in enumerate(lines) if l.strip() == "ORBITAL ENERGIES"]
     if not starts:
         raise ValueError(f"no ORBITAL ENERGIES block in {path}")
-    row = re.compile(r"^\s*\d+\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s*$")
+    # NO OCC E(Eh) E(eV) [Irrep]; ORCA 6 adds the irrep label when symmetry is used
+    row = re.compile(r"^\s*\d+\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)(?:\s+\S+)?\s*$")
     tables, current, unrestricted = [], [], False
     for l in lines[starts[-1] + 1:]:
         m = row.match(l)
@@ -274,12 +288,15 @@ def _eig_orca(path: Path) -> Eigenvalues:
     if not tables or (unrestricted and len(tables) != 2):
         raise ValueError(f"could not read the ORBITAL ENERGIES table(s) in {path}")
     n = min(len(t) for t in tables)
+    notes = ["Orbital energies E(eV) and occupations from the last ORBITAL ENERGIES block."]
+    if len({len(t) for t in tables}) > 1:
+        notes.append(f"Spin tables have {[len(t) for t in tables]} rows (ORCA prints a limited number of virtual "
+                     f"orbitals); both are cut to the first {n}.")
     occ = np.array([[o for o, _ in t[:n]] for t in tables])[:, None, :]
     e = np.array([[x for _, x in t[:n]] for t in tables])[:, None, :]
     if not unrestricted:
         occ = occ / 2.0
-    return Eigenvalues(e, occ, np.ones(1), None, molecular=True,
-                       notes=["Orbital energies E(eV) and occupations from the last ORBITAL ENERGIES block."])
+    return Eigenvalues(e, occ, np.ones(1), None, molecular=True, notes=notes)
 
 
 _G16_NUMBER = re.compile(r"-?\d+\.\d{5}")

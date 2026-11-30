@@ -147,16 +147,19 @@ def _vasp(path: Path) -> Spectrum:
     Born effective charges (LEPSILON = .TRUE.). Frequencies from sqrt(-eigenvalue), eV/(A^2 amu)."""
     import xml.etree.ElementTree as ET
 
-    root = ET.parse(path).getroot()
+    if path.suffix == ".gz":
+        import gzip
+
+        with gzip.open(path) as fh:
+            root = ET.parse(fh).getroot()
+    else:
+        root = ET.parse(path).getroot()
     dyn = root.find(".//dynmat")
     if dyn is None:
         raise ValueError(f"no <dynmat> block in {path} (needs IBRION = 7 or 8)")
     ev = np.array(dyn.find("v[@name='eigenvalues']").text.split(), float)
     vecs = np.array([v.text.split() for v in dyn.find("varray[@name='eigenvectors']")], float)
     born = root.find(".//array[@name='born_charges']")
-    if born is None:
-        raise ValueError(f"no Born effective charges in {path} (needs LEPSILON = .TRUE.)")
-    Z = np.array([[r.text.split() for r in s.findall("v")] for s in born.findall("set")], float)  # [nat,3,3]
     # masses per atom from atominfo
     types = [rc.findall("c") for rc in root.find(".//array[@name='atomtypes']").find("set").findall("rc")]
     mass_of_type = [float(t[2].text) for t in types]
@@ -164,6 +167,11 @@ def _vasp(path: Path) -> Spectrum:
     m = np.array([mass_of_type[t] for t in atoms])
     nat = len(m)
     freqs = np.sign(-ev) * np.sqrt(np.abs(ev)) * EV_A2_AMU_TO_CM1  # negative = imaginary
+    if born is None:
+        return Spectrum(freqs, None, None, "",
+                        notes=["No Born effective charges (LEPSILON = .FALSE.): frequencies only, no IR intensities.",
+                               "Negative frequencies stand for imaginary modes."])
+    Z = np.array([[r.text.split() for r in s.findall("v")] for s in born.findall("set")], float)  # [nat,3,3]
     disp = vecs.reshape(len(ev), nat, 3) / np.sqrt(m)[None, :, None]
     dmu = np.einsum("sab,msb->ma", Z, disp)
     ir = (dmu ** 2).sum(axis=1)

@@ -134,10 +134,10 @@ Parse the IR SPECTRUM and RAMAN SPECTRUM blocks of an ORCA frequency output and 
 - **Outputs:** <out>.pdf/.png (default <file stem>_spectra) with caveats and provenance; with --json, the mode table.
 - **Python packages:** numpy, matplotlib
 - **External programs:** -
-- **Status detail:** Runs --help; the ORCA reader has not been run on a real ORCA output here.
+- **Status detail:** Run (through vibrational_spectrum) on cclib's ORCA 5.0 and 6.0 dvb IR and Raman outputs.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Changed from the original script:**
-  - Plotting delegated to multicode/vibrational_spectrum.py (shared style, labelled peaks, --json); the intensity column is chosen from the table header ('Int' in km/mol when ORCA prints it, otherwise 'T**2'). The original always took the third column and labelled it km/mol; in recent ORCA versions that column may be 'eps' rather than the intensity (stated from memory, not checked: confirm on a real output). Default output <file stem>_spectra.pdf/.png (the original only showed the figure without --out).
+  - Plotting delegated to multicode/vibrational_spectrum.py (shared style, labelled peaks, --json); the intensity column is chosen from the table header ('Int' in km/mol when ORCA prints it, otherwise 'T**2'). Confirmed on ORCA 5.0 and 6.0 outputs: the IR table is 'Mode freq eps Int T**2 ...', so the original script plotted eps (L/(mol cm)) labelled as km/mol. In those files eps and Int are proportional (ratio constant within 1 %), so the normalised shape was right; the axis unit was not. Default output <file stem>_spectra.pdf/.png (the original only showed the figure without --out).
 
 ## orca_homo_lumo_cubes
 
@@ -165,7 +165,7 @@ HOMO, LUMO and HOMO-LUMO gap (Ha and eV) from a Gaussian 16 log file, using the 
 - **Outputs:** Gaps to stdout; with --json, Alpha/Beta HOMO_Ha, LUMO_Ha, gap_eV, overall gap_eV and spin-flip gaps.
 - **Python packages:** -
 - **External programs:** -
-- **Status detail:** Same numbers as the original shell script on a hand-written log excerpt in the Gaussian layout (format check, not a real calculation). Not run on a real Gaussian log here.
+- **Status detail:** Run on cclib's Gaussian 16 dvb_sp.out; the gap agrees with the shared reader (compmattools.io) to the precision of the Hartree conversion. Matches the original shell script on a hand-written excerpt.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Old paths kept as wrappers:** `gaussian16/g16-get-band-gap.sh`
 - **Known issues:**
@@ -802,12 +802,12 @@ Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported 
 - **Outputs:** Gaps to stdout; with --json, per file: gap_eV, HOMO_or_VBM_eV, LUMO_or_CBM_eV, E_F_eV, per-spin values and direct gaps.
 - **Python packages:** numpy, pymatgen, ase
 - **External programs:** -
-- **Status detail:** Run on real files shipped with ASE: VASP vasprun_dfpt.xml (5.4988 eV, the value pymatgen's own get_band_gap gives), VASP OUTCAR_example_1, SIESTA siesta.EIG. The QE, ORCA and Gaussian readers have not been run on real outputs here.
+- **Status detail:** Run on real outputs of every code: VASP (ASE and pymatgen test files; gaps equal pymatgen's), QE (pymatgen Si.pwscf.out), SIESTA (ASE siesta.EIG), ORCA 6.0 and Gaussian 16 (cclib dvb outputs; occupied counts equal the electron counts printed by the programs).
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
-- **Validation (validation (nothing fitted)):** Band edges and direct/indirect gaps of an analytic two-band model; on ASE's real VASP test file the gap equals pymatgen's independent get_band_gap. Not covered: VASP and SIESTA readers run on real files; QE, ORCA and Gaussian readers not yet (no licensed fixtures here). Tests: `tests/test_benchmarks.py::test_band_gap_from_two_band_model`, `tests/test_benchmarks.py::test_electronic_gap_cli_json`, `tests/test_io.py`
+- **Validation (validation (nothing fitted)):** Band edges and direct/indirect gaps of an analytic two-band model; on ASE's real VASP test file the gap equals pymatgen's independent get_band_gap. ORCA and Gaussian occupied-orbital counts equal the electron counts the programs print; QE k-points, weights and E_F as printed; VASP line-mode and spin-polarised gaps equal pymatgen's. Not covered: Molecular gaps are orbital gaps of the method in the file; no comparison with experiment. QE metals and SIESTA files with .KP weights not tested. Tests: `tests/test_benchmarks.py::test_band_gap_from_two_band_model`, `tests/test_benchmarks.py::test_electronic_gap_cli_json`, `tests/test_io.py`, `tests/test_fixtures.py`
 - **Known issues:**
-  - QE pw.x output prints no occupations by default: occupied = E <= E_F, which is ambiguous for metals and for 'highest occupied level' runs with empty bands at E_F.
   - Gap on the k-points in the file only.
+  - QE pw.x output prints no occupations by default: occupied = E <= E_F. A run with only occupied bands (nbnd = NELEC/2, as in the Si test file) has no gap to report; the tool says so.
 
 ## dos_plot
 
@@ -820,7 +820,7 @@ Density of states for any supported code: total DOS from the eigenvalues (Gaussi
 - **Outputs:** <out>.pdf/.png (both styles with --style both), <out>.caveats.txt, provenance; with --json, the reference, sigma and band edges.
 - **Python packages:** numpy, matplotlib, pymatgen, ase
 - **External programs:** -
-- **Status detail:** Run on ASE's VASP vasprun_dfpt.xml; figures checked by eye in both styles. QE projwfc and SIESTA PDOS readers not run on real files.
+- **Status detail:** Run on real VASP (ASE and pymatgen test files) and Gaussian outputs; figures checked by eye. QE projwfc and SIESTA PDOS readers not run on real files.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
   - The total DOS is Gaussian-broadened, not tetrahedron-integrated; peak heights depend on sigma and the k-mesh.
@@ -837,12 +837,13 @@ Band structure along a k-path for VASP, QE or SIESTA, with the gap shaded, VBM/C
 - **Outputs:** <out>.pdf/.png, caveats, provenance; with --json, reference, gap_eV, gap_kind, VBM/CBM energies and path ticks.
 - **Python packages:** numpy, matplotlib, pymatgen, ase
 - **External programs:** -
-- **Status detail:** Layout checked by eye on analytic test bands in both styles. Not run on a real band-structure file here (no VASP line-mode, QE bands or SIESTA .bands file is available locally).
+- **Status detail:** Run on pymatgen's Si line-mode vasprun.xml with its KPOINTS: gap 0.6143 eV indirect, as pymatgen gives; figure checked by eye. SIESTA .bands not run on a real file; QE only on an SCF output (the tool warns that the k-points are then a mesh, not a path).
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
   - ORCA and Gaussian have no band structure (molecular codes).
   - QE pw.x output does not name high-symmetry points; give them with --labels and --label-index.
   - The SIESTA .bands path coordinate is kept in the units SIESTA writes; the axis says so.
+  - A QE pw.x output without 'Band Structure Calculation' is probably an SCF mesh; the tool prints a warning and puts it in the caveats.
 
 ## energy_levels
 
@@ -855,7 +856,7 @@ Kohn-Sham / molecular-orbital level diagram near the gap at one k-point, per spi
 - **Outputs:** <out>.pdf/.png, caveats, provenance; with --json, the levels and degenerate groups with occupations.
 - **Python packages:** numpy, matplotlib, pymatgen, ase
 - **External programs:** -
-- **Status detail:** Run on ASE's VASP OUTCAR_example_1 and SIESTA siesta.EIG; figures checked by eye.
+- **Status detail:** Run on real VASP, SIESTA, ORCA (restricted and unrestricted) and Gaussian outputs; figures checked by eye.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
   - Levels within 0.01 eV are grouped as degenerate.
@@ -872,9 +873,9 @@ IR (and Raman, when the code prints it) spectrum: Lorentzian-broadened sticks, s
 - **Outputs:** <out>.pdf/.png, caveats, provenance; with --json, the mode table and imaginary modes.
 - **Python packages:** numpy, matplotlib
 - **External programs:** -
-- **Status detail:** Layout checked on a hand-written excerpt in the Gaussian layout. None of the four readers has been run on a real output here.
+- **Status detail:** Run on cclib's ORCA 5.0/6.0 and Gaussian 16 dvb outputs (54 = 3N - 6 modes; strongest IR band 3394-3397 cm^-1 and 97-99 km/mol in all three) and on pymatgen's VASP DFPT run (48 modes, exactly 3 acoustic at zero, none imaginary). QE dynmat.x and VASP IR intensities (Born charges) not run on real files.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
   - SIESTA (vibra) is not supported: it prints no IR intensities.
   - Intensities from different codes are in different units and are not comparable on an absolute scale.
-  - VASP: the sign convention of the dynmat eigenvalues and the eV/(A^2 amu) unit are assumed (frequency = sqrt(-eigenvalue) x 521.47 cm^-1, the factor derived from SI constants); check against the OUTCAR frequencies on a real run.
+  - VASP: frequencies from sqrt(-eigenvalue) x 521.47 cm^-1 (factor from SI constants). The sign convention is supported by a real DFPT run (3 zero acoustic modes, no imaginary modes); the absolute values were not compared with VASP's own OUTCAR frequencies.

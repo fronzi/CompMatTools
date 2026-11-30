@@ -32,6 +32,8 @@ def band_structure(ax, bp, reference="auto", window=(-4, 4), show_gap=True, colo
     Returns a dict with the reference used and the gap found (eV), for captions and JSON.
     """
     e = bp.energies
+    if e.shape[0] == 2 and np.allclose(e[0], e[1], atol=1e-4):
+        e = e[:1]  # spin-polarised run without magnetisation: draw the identical channels once
     ef = bp.efermi if bp.efermi is not None else 0.0
     edges = _edges_from(e, ef)
     gapped = edges is not None and edges[1] - edges[0] > 1e-3

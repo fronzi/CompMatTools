@@ -75,7 +75,8 @@ def main(argv=None):
                 for ax, (lab, vals, unit, col) in zip(axes[:, 0], panels):
                     vmax = np.asarray(vals)[real].max()
                     plotting.vib_panel(ax, x, f, np.asarray(vals)[real], a.fwhm, col,
-                               f"{lab}, normalised\n(1 = {vmax:.3g} {unit})", a.label_peaks)
+                               f"{lab}, normalised\n(1 = {vmax:.4g} {unit})" if vmax < 1000 else
+                               f"{lab}, normalised\n(1 = {vmax:.0f} {unit})", a.label_peaks)
                 axes[-1, 0].set_xlim(xmin, xmax)
                 axes[-1, 0].set_xlabel(r"Wavenumber (cm$^{-1}$)")
                 axes[0, 0].set_title(f"{Path(a.output).name} ({sp.code}); FWHM {a.fwhm:g} cm$^{{-1}}$",

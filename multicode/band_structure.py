@@ -64,6 +64,13 @@ def main(argv=None):
     caveats = [f"Bands from {Path(a.bands).name} ({bp.code}); spin up solid, spin down dashed when spin-polarised.",
                "The gap is read from the bands on this path only; it can differ from the gap on the full Brillouin zone.",
                f"Path coordinate in {bp.distance_unit}."]
+    if bp.energies.shape[0] == 2 and np.allclose(bp.energies[0], bp.energies[1], atol=1e-4):
+        caveats.append("The two spin channels are identical (within 0.1 meV) and are drawn once.")
+    if bp.code == "qe" and "Band Structure Calculation" not in Path(a.bands).read_text(errors="ignore"):
+        msg = ("WARNING: this pw.x output does not contain 'Band Structure Calculation', so it is probably an SCF run "
+               "on a k-point mesh; lines join mesh points, not a path through the Brillouin zone.")
+        print(msg)
+        caveats.append(msg)
     if bp.code == "qe" and not a.labels:
         caveats.append("No high-symmetry labels: pw.x output does not name the path points; pass --labels and --label-index.")
     info = {}
