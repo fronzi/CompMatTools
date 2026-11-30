@@ -96,7 +96,7 @@ def linearCompressibility(theta, phi, Sij):
             for k in 0,1,2:
                     comp = comp + a[i]*a[j]*SM[i,j,k,k]
     return comp
-path0='/Users/marco/Dropbox/Work/WORKING_DIR_UNIMELB/GraphiteSiBatteries/Data'
+path0='/path/to/your/data'  # PLACEHOLDER: set to your data directory
 # 
 # os.path.
 

@@ -41,8 +41,8 @@ from pymatgen.analysis.phase_diagram import PhaseDiagram, PDPlotter, CompoundPha
 
 
 
-#  MaterialsProject API 6NN5rK4gahmRJCdlBuhNpGpueNgkOgDd   
-path = "/Users/marco/Dropbox/Work/WORKING_DIR_UNIMELB/GraphiteSiBatteries/Data/"
+#  MaterialsProject API key: pass your own key to MPRester below
+path = "/path/to/your/data/"  # PLACEHOLDER: set to your output directory
 
 # Initialize MPRester and get the phase diagram
 mpr = MPRester("API-KEY")
