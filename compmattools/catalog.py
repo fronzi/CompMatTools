@@ -14,6 +14,7 @@ from pathlib import Path
 _PKG = Path(__file__).resolve().parent
 
 STATUS_LABELS = {
+    "validated": "validated",
     "ok": "ok",
     "hardcoded_paths": "fixed paths: edit before use",
     "broken": "NOT WORKING",
@@ -58,6 +59,44 @@ def tool(tool_id: str) -> dict:
 def tool_path(tool_id: str) -> Path:
     """Absolute path of the script file for a catalogue id."""
     return data_root() / tool(tool_id)["path"]
+
+
+def load_tool(tool_id: str):
+    """Import a Python tool as a module, so that its functions can be called directly.
+
+    Only tools marked import_safe are allowed: loading them runs nothing but definitions.
+    """
+    t = tool(tool_id)
+    if t["language"] != "python" or not t.get("import_safe"):
+        raise ValueError(f"{tool_id!r} is not an import-safe Python tool")
+    import importlib.util
+    import sys
+
+    name = "compmattools_tool_" + tool_id
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, tool_path(tool_id))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules[name]
+        raise
+    return module
+
+
+def run_command(tool_id: str, args: list[str] | tuple[str, ...] = ()) -> list[str]:
+    """Command line that runs a tool with the current Python (or bash for shell scripts)."""
+    import sys
+
+    t = tool(tool_id)
+    path = str(tool_path(tool_id))
+    if t["language"] == "python":
+        return [sys.executable, path, *args]
+    if t["language"] == "bash":
+        return ["bash", path, *args]
+    raise ValueError(f"{tool_id!r} is a {t['language']} file and cannot be run from the command line")
 
 
 def _cell(text: str) -> str:

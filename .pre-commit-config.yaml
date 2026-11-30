@@ -1,0 +1,8 @@
+# Optional. Enable with: pip install pre-commit && pre-commit install
+# The gitleaks hook scans staged changes for secrets before each commit.
+# tests/test_secrets.py runs a smaller check in the test suite without any install.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1  # tag checked upstream on 2026-12-01
+    hooks:
+      - id: gitleaks

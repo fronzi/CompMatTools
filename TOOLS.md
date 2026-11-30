@@ -8,6 +8,7 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 
 **Status values**
 
+- `validated`: A test in tests/ compares the tool's output with a known answer (an analytic case or a reference calculation). The entry says whether that is a validation (nothing fitted) or a calibration.
 - `ok`: Parses, and nothing in the source points at a particular machine or project. It may still need its standard input files in the working directory, and may have the known issues listed.
 - `hardcoded_paths`: Input locations or dataset-specific file names are fixed in the source (explicit placeholders or project folder names). Edit the lines listed in edit_before_use before running.
 - `broken`: Cannot produce its intended output as written: a syntax error, or an error or logic fault reached on every input. See status_detail. Not fixed on purpose: the correct fix is the author's decision.
