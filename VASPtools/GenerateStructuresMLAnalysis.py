@@ -136,7 +136,7 @@ dppp=mpr.materials.search(crystal_system="Cubic", all_fields=False, fields=['mat
 
 ############################################################
 
-with MPRester("lL4tFjJiSQT8cZ3CGwwBZJJViCpmPzLf") as mpr:
+with MPRester("API-KEY") as mpr:
     entries = mpr.get_entries_in_chemsys(["Li", "Si", "C"])
 
 
