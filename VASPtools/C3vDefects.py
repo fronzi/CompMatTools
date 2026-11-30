@@ -1,20 +1,42 @@
-from itertools import permutations
+"""Substitute or remove atoms around the centre of a diamond supercell (C3v-type defects).
+
+    python C3vDefects.py POSCAR --elements V N C C -o POSCAR_NV
+
+--elements gives four symbols, 'V' meaning a vacancy:
+  1. the atom closest to the cell centre;
+  2. its first neighbour (in the order returned by ASE's NeighborList);
+  3. its other neighbours;
+  4. the carbon neighbours of that first neighbour (the central atom included, if it
+     is still carbon at that point).
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
 from ase.io import read, write
 from ase.neighborlist import NeighborList
 import numpy as np
 
-def substitute_and_write(diamond, sub_elements, filename):
-      """
+try:
+    from compmattools.provenance import write_provenance
+except ImportError:  # running from a clone without `pip install`
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from compmattools.provenance import write_provenance
+
+TOOL_ID = "c3v_defects"
+
+
+def substitute_and_write(diamond, sub_elements, filename, cutoff=1.6):
+    """
     Substitutes specified atoms in the diamond structure and writes to a POSCAR file in a C3v symmetry.
-    
+
     Parameters:
     diamond (Atoms): ASE Atoms object representing the diamond structure.
     sub_elements (list): List of elements for substitution. 'V' denotes a vacancy.
     filename (str): Filename for the output POSCAR file.
+    cutoff (float): C-C bond cutoff in Angstrom (default 1.6, as in the original script).
     """
-    # Define cutoff for carbon-carbon bond in diamond (approximately 1.6 Å)
-    cutoff = 1.6
-
     # Create a NeighborList
     neighbor_list = NeighborList([cutoff/2.0] * len(diamond), self_interaction=False, bothways=True)
     neighbor_list.update(diamond)
@@ -60,14 +82,43 @@ def substitute_and_write(diamond, sub_elements, filename):
                 if marked[1]:
                     vacancies.append(marked[0])
 
+    if len(set(vacancies)) != len(vacancies):
+        # Deleting the same index twice would silently remove an unrelated atom.
+        raise ValueError(f"the same site was marked as a vacancy twice: {sorted(vacancies)}; "
+                         "check the --elements combination")
+
     # Delete atoms marked for vacancies
     for index in sorted(vacancies, reverse=True):  # Reverse sort to maintain correct indices
         del diamond[index]
 
     # Write the modified structure to a new POSCAR file
     write(filename, diamond, format='vasp', vasp5=True, direct=True)
+    return {"central_index": int(central_atom_index), "first_neighbour_index": None if C2_index is None else int(C2_index),
+            "neighbour_indices": [int(i) for i in neighbors], "vacancy_indices": sorted(int(i) for i in vacancies)}
+
 
 def find_central_atom(atoms):
     center = np.array(atoms.get_cell().diagonal()) / 2
     distances = [np.linalg.norm(atom.position - center) for atom in atoms]
     return np.argmin(distances)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("poscar", nargs="?", default="POSCAR", help="pristine diamond supercell (default: POSCAR)")
+    p.add_argument("--elements", nargs=4, required=True, metavar=("CENTRE", "FIRST", "OTHERS", "SECOND"),
+                   help="symbols for the four groups of sites described above; 'V' = vacancy")
+    p.add_argument("--cutoff", type=float, default=1.6, help="C-C bond cutoff in Angstrom (default 1.6)")
+    p.add_argument("-o", "--output", default="POSCAR_C3v", help="output POSCAR (default POSCAR_C3v)")
+    a = p.parse_args(argv)
+
+    diamond = read(a.poscar, format="vasp")
+    info = substitute_and_write(diamond, a.elements, a.output, cutoff=a.cutoff)
+    write_provenance(a.output, TOOL_ID, __file__, argv, [a.poscar])
+    print(f"centre atom {info['central_index']}, neighbours {info['neighbour_indices']}, "
+          f"vacancies {info['vacancy_indices']} -> {a.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

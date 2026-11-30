@@ -4,7 +4,7 @@
 
 Catalogue of the scripts in this repository, for people and for agents. Read it before writing a new script from scratch.
 
-*How this was built (2026-12-01).* Every entry was written from the script's source code and the folder READMEs. No script was run on real data. Known issues were found by reading the code. Claims about removed library APIs were checked on 2026-12-01 against numpy 1.26.4, scipy 1.13.1, pandas 2.3.2 and the pymatgen installed in the author's environment. They are listed so that a caller is not surprised; none has been fixed.
+*How this was built (2026-12-01).* Every entry was written from the script's source code and the folder READMEs. Stage 1 ran no script on data. Stage 2 runs are smoke checks on analytic or code-generated cases, named in each status_detail; none is a validation against a reference calculation. Known issues were found by reading the code. Claims about removed library APIs were checked on 2026-12-01 against numpy 1.26.4, scipy 1.13.1, pandas 2.3.2 and the pymatgen installed in the author's environment. Stage 2 (December 2026) fixed some of them; each fix is listed under the tool's 'changes', and the issues still open stay under 'known_issues'.
 
 **Status values**
 
@@ -27,9 +27,9 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | [`poscar_layer_distances`](#poscar-layer-distances) | `VASPtools/poscar-interlayer-distances.py` | VASP | ok | Group atoms into z-layers and list, ranked, the interatomic distances within each layer (minimum image), grouping equal distances within a tolerance. |
 | [`bandgap_collect`](#bandgap-collect) | `VASPtools/BandGap_collect_save.py` | VASP | ok | Walk the working directory recursively, read every vasprun.xml, and collect the band gap and whether it is direct. |
 | [`bandstructure_overlay`](#bandstructure-overlay) | `VASPtools/BandStructuresPlotOverlap.py` | VASP | fixed paths: edit before use | Overlay band structures from three calculations (labelled PBE, HSE06, CAM-B3LYP), each shifted so its VBM is at 0 eV. |
-| [`c3v_defects`](#c3v-defects) | `VASPtools/C3vDefects.py` | VASP | NOT WORKING | Intended: substitute the central atom of a diamond supercell, its neighbours and second neighbours (or remove them, 'V' = vacancy) to build a C3v defect, and write a POSCAR. |
-| [`charge_count`](#charge-count) | `VASPtools/ChargeCount.py` | VASP | NOT WORKING | Intended: total charge in a CHGCAR, and the charge below and above an Au/S interface plane placed midway between the top Au and the bottom S atom. |
-| [`charge_transfer`](#charge-transfer) | `VASPtools/ChargeTransfer.py` | VASP | NOT WORKING | Intended: for a series of metal/MoS2 heterostructures (M = Au, Ni, Cu, Ag, Pd, Al), split the CHGCAR at the metal/S interface and compare with the isolated-fragment densities to estimate charge transfer. |
+| [`c3v_defects`](#c3v-defects) | `VASPtools/C3vDefects.py` | VASP | ok | Substitute or remove atoms around the atom closest to the centre of a diamond supercell, to build C3v-type defects such as NV: the centre, its first neighbour, its other neighbours, and the carbon neighbours of the first neighbour each get a symbol or 'V' (vacancy). |
+| [`charge_count`](#charge-count) | `VASPtools/ChargeCount.py` | VASP | ok | Electrons below and above an interface plane in a CHGCAR (e.g. |
+| [`charge_transfer`](#charge-transfer) | `VASPtools/ChargeTransfer.py` | VASP | ok | Charge transfer across a metal/MoS2-type interface, for a series of systems, from the CHGCARs of the combined system and of the two isolated fragments in the same cell. |
 | [`chem_group_count`](#chem-group-count) | `VASPtools/ChemGroupCount.py` | VASP | ok | Count CH, CH2, CH3, CH4, hydroxyl and water groups in a structure from O-H and C-H neighbour cutoffs (minimum image over the 27 neighbouring cells), and list isolated atoms. |
 | [`diffusion_green_kubo`](#diffusion-green-kubo) | `VASPtools/DiffusionCoeff.py` | VASP | ok | Self-diffusion coefficient from a velocity autocorrelation function by the Green-Kubo relation D = (1/3) * integral of VACF dt (trapezoid rule), for every VACF* file in the working directory. |
 | [`elastic_properties`](#elastic-properties) | `VASPtools/ElasticProperties.py` | VASP | fixed paths: edit before use | Read the 6x6 elastic tensor from an OUTCAR (kBar, divided by 10 to GPa), compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio; the file also contains directional Young's modulus, shear modulus and linear compressibility maps after an early exit. |
@@ -52,7 +52,7 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | [`plot_defect_levels`](#plot-defect-levels) | `VASPtools/plot_defect_levels.py` | VASP | ok | Kohn-Sham eigenvalues per spin channel at k-point 1, referenced to an automatically detected bulk-like VBM, with occupation-aware styling to show in-gap defect states. |
 | [`plot_energy_levels`](#plot-energy-levels) | `VASPtools/plot_energy_levels.py` | VASP | ok | Kohn-Sham eigenvalues per spin channel from EIGENVAL, referenced to a Fermi energy, with the value annotated on each level. |
 | [`plot_pdos_template`](#plot-pdos-template) | `VASPtools/plot_pdos_template.py` | VASP | ok | Publication pDOS for one or several systems: built-in vasprun.xml/DOSCAR parser, user-defined element/orbital groups, spin-mirrored panels, magnification shown in the legend, antiferromagnetic sublattices from OUTCAR moments, and band centre over an explicit, always-reported energy window. |
-| [`bond_angle_histograms`](#bond-angle-histograms) | `VASPtools/radial_distr_funct.py` | VASP | NOT WORKING | Intended: Gaussian-broadened histograms of bond lengths per element pair (0.9-2.0 A) and of bond angles (Au-Au-Au, 80-100 degrees, cutoff 3 A). |
+| [`bond_angle_histograms`](#bond-angle-histograms) | `VASPtools/radial_distr_funct.py` | VASP | ok | Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR. |
 | [`generate_bilayer_notebook`](#generate-bilayer-notebook) | `VASPtools/generate_bilayer.ipynb` | VASP | ok | Scratch notebook from the development of GenerateBilayers.py. |
 
 ## omp_parallelism
@@ -68,7 +68,7 @@ Bar chart of SCF time for 4, 8 and 16 OpenMP threads, with the times normalised 
 - **External programs:** -
 - **Status detail:** Runs as is, but it plots only the numbers typed into the source.
 - **Edit before use:** omp_levels, scf_times and ref_time (lines 16-18): the data from your own benchmark.
-- **Known issues (not fixed):**
+- **Known issues:**
   - The normalised times (values near 1) are annotated at y = normalised value on an axis in seconds, so the labels sit near the bottom of the bars rather than at their tops.
 
 ## speedup_efficiency_single_node
@@ -84,7 +84,7 @@ Speed-up S(N) = T(1)/T(N) and parallel efficiency S(N)/N x 100 versus number of 
 - **External programs:** -
 - **Status detail:** Runs on the shipped example CSV.
 - **Edit before use:** CSV file name (line 15) for other data; ax3 y-limit is fixed at 0-200 s (line 56).
-- **Known issues (not fixed):**
+- **Known issues:**
   - The folder README names the example CSV '222_111kp_CPU_scf.csv'; the code reads 'SCF_222_111kp.csv'.
 
 ## speedup_efficiency_multiple_nodes
@@ -100,7 +100,7 @@ Speed-up, efficiency and SCF time versus number of CPUs, one curve per node coun
 - **External programs:** -
 - **Status detail:** Runs on the shipped example CSV.
 - **Edit before use:** CSV file name (line 5); node colours assume node counts 1, 2, 4 (line 20); axis limits fixed (lines 56-80).
-- **Known issues (not fixed):**
+- **Known issues:**
   - The reference time is the largest SCF time among the 4-node rows (line 16), not a serial run, so 'speedup' is relative to that run.
   - Efficiency is renormalised to its maximum within each node group (line 48), so curves for different node counts are not on a common absolute scale.
 
@@ -170,7 +170,7 @@ Group atoms into z-layers and list, ranked, the interatomic distances within eac
 - **Python packages:** numpy, ase
 - **External programs:** -
 - **Edit before use:** layer_tolerance = 0.1 A and distance_tolerance = 0.05 A are defaults of classify_distances (line 8).
-- **Known issues (not fixed):**
+- **Known issues:**
   - Despite the file name, it reports distances within each layer, not between layers.
 
 ## bandgap_collect
@@ -184,7 +184,7 @@ Walk the working directory recursively, read every vasprun.xml, and collect the 
 - **Outputs:** band_gaps.csv (Directory, Band Gap (eV), Direct).
 - **Python packages:** pymatgen
 - **External programs:** -
-- **Known issues (not fixed):**
+- **Known issues:**
   - Files that fail to parse are skipped with a printed message and do not appear in the CSV.
 
 ## bandstructure_overlay
@@ -200,56 +200,78 @@ Overlay band structures from three calculations (labelled PBE, HSE06, CAM-B3LYP)
 - **External programs:** -
 - **Status detail:** Project-specific directory names in the source.
 - **Edit before use:** The three directory names and labels (lines 6-8, 34-36, 63-65); energy window fixed at -18 to 18 eV (line 60).
-- **Known issues (not fixed):**
+- **Known issues:**
   - The VASPtools README describes two runs (PBE, HSE); the code reads three.
   - Only the first spin channel of the first calculation's band dictionary is plotted for all three runs (line 16).
 
 ## c3v_defects
 
-`VASPtools/C3vDefects.py` · python · defects · status: **NOT WORKING**
+`VASPtools/C3vDefects.py` · python · defects · status: **ok**
 
-Intended: substitute the central atom of a diamond supercell, its neighbours and second neighbours (or remove them, 'V' = vacancy) to build a C3v defect, and write a POSCAR.
+Substitute or remove atoms around the atom closest to the centre of a diamond supercell, to build C3v-type defects such as NV: the centre, its first neighbour, its other neighbours, and the carbon neighbours of the first neighbour each get a symbol or 'V' (vacancy). Writes a POSCAR.
 
-- **Run:** `Not runnable as written.`
-- **Inputs:** Intended: an ASE Atoms diamond supercell and a list of four substituent symbols.
-- **Outputs:** Intended: POSCAR of the defect cell.
+- **Run:** `python VASPtools/C3vDefects.py POSCAR --elements V N C C -o POSCAR_NV`
+- **Inputs:** Pristine diamond supercell in POSCAR format (default POSCAR).; --elements: four symbols, e.g. V N C C for NV.
+- **Outputs:** Defect POSCAR (default POSCAR_C3v) and POSCAR_C3v.provenance.json.
 - **Python packages:** numpy, ase
 - **External programs:** -
-- **Status detail:** IndentationError at line 16: the docstring of substitute_and_write is indented 6 spaces and the body 4. In addition, the file only defines functions and has no code that reads a structure or calls them, so it would produce nothing even after the indentation is fixed.
+- **Status detail:** Runs. Checked on a 216-atom cubic diamond cell built with ASE: V N C C gives 215 atoms with one N next to the vacancy.
+- **Known issues:**
+  - The centre is found from half the cell diagonal (find_central_atom), which assumes an orthogonal cell.
+  - Which neighbour is 'first' follows ASE's NeighborList order, not a crystallographic direction.
+  - The species order in the written POSCAR follows the atom order, so species can repeat (e.g. 'C N C'); the POTCAR must follow the same order, or sort the file first.
+  - In the second-shell step the central atom is also a carbon neighbour of the first neighbour, unless it was substituted; with some --elements combinations it is marked twice. The script now stops with an error instead of deleting a wrong atom.
+- **Changed from the original script:**
+  - Docstring indentation fixed (was an IndentationError at line 16).
+  - Added a command-line driver (the file had none).
+  - Cutoff is an option (default 1.6 A, as before).
+  - New check: stops if the same site is marked as a vacancy twice; before, the second deletion removed an unrelated atom.
 
 ## charge_count
 
-`VASPtools/ChargeCount.py` · python · charge-analysis · status: **NOT WORKING**
+`VASPtools/ChargeCount.py` · python · charge-analysis · status: **ok**
 
-Intended: total charge in a CHGCAR, and the charge below and above an Au/S interface plane placed midway between the top Au and the bottom S atom.
+Electrons below and above an interface plane in a CHGCAR (e.g. a metal/MoS2 slab). The plane is halfway in fractional z between the highest atom of the lower species and the lowest atom of the upper species. Electron counts are grid sums divided by the number of grid points.
 
-- **Run:** `Not runnable as written.`
-- **Inputs:** CHGCAR and POSCAR in the working directory (Au and S atoms expected).
-- **Outputs:** Text on stdout.
+- **Run:** `python VASPtools/ChargeCount.py CHGCAR --poscar POSCAR --lower Au --upper S --json charge.json`
+- **Inputs:** CHGCAR (default ./CHGCAR).; Structure file used to place the interface (default ./POSCAR).; --lower / --upper species (defaults Au and S, as in the original).
+- **Outputs:** Electron counts to stdout; with --json, a summary with N_electrons_total, N_electrons_below, N_electrons_above, the raw grid sums and the interface position.
 - **Python packages:** numpy, pymatgen
 - **External programs:** -
-- **Status detail:** AttributeError on every input at line 18: the loop iterates over structure.frac_coords (numpy arrays) and reads .species_string, which arrays do not have. Checked: numpy arrays have no species_string attribute.
-- **Edit before use:** Species 'Au' and 'S' are hard-coded (lines 18-19).
-- **Known issues (not fixed):**
-  - To check, not fixed: the script prints the raw grid sum of the CHGCAR data as 'Total charge'. VASP stores rho(r) x V_cell on the grid, and pymatgen's own Chgcar.get_integrated_diff divides grid sums by the number of grid points (checked in the installed source), so the electron count is sum/N_grid.
-  - The interface index assumes the c axis is along z (line 27).
+- **Status detail:** Runs. Checked on an analytic case (uniform density of 10 electrons, plane at z = 0.3): 3 and 7 electrons.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Known issues:**
+  - Assumes the c axis along z with a and b in the xy plane.
+  - No unwrapping: an atom wrapped across the cell boundary can move the interface plane.
+  - The plane index is floor(z_frac x N_z), as in the original, so the plane lies on the grid point at or below the midpoint.
+- **Changed from the original script:**
+  - Line 18 fixed: it read .species_string from numpy rows of frac_coords (AttributeError on every input); it now iterates over sites.
+  - Reports electrons (grid sum / N_grid). The original printed the raw grid sum as 'Total charge'; the raw sums are still printed and saved, labelled as such.
+  - Species and file names are options (defaults as before).
 
 ## charge_transfer
 
-`VASPtools/ChargeTransfer.py` · python · charge-analysis · status: **NOT WORKING**
+`VASPtools/ChargeTransfer.py` · python · charge-analysis · status: **ok**
 
-Intended: for a series of metal/MoS2 heterostructures (M = Au, Ni, Cu, Ag, Pd, Al), split the CHGCAR at the metal/S interface and compare with the isolated-fragment densities to estimate charge transfer.
+Charge transfer across a metal/MoS2-type interface, for a series of systems, from the CHGCARs of the combined system and of the two isolated fragments in the same cell. Reports the plane-partitioned transfer dN_lower = N_below(AB) - N_below(A) - N_below(B) (and above), the original script's definition N_below(AB) - N_total(A), and a check of the electron count against NELECT.
 
-- **Run:** `Not runnable as written.`
-- **Inputs:** One directory per system named '<M>-MoS2/' containing OUTCAR, CONTCAR, CHGCAR, CHGCAR.<M> and CHGCAR.MoS2. The VASPtools README lists only CHGCAR, CONTCAR, OUTCAR.
-- **Outputs:** Text on stdout.
+- **Run:** `python VASPtools/ChargeTransfer.py --metals Au Ni Cu Ag Pd Al --json transfer.json`
+- **Inputs:** Per system directory (default pattern '{m}-MoS2'): CHGCAR, CHGCAR.{m}, CHGCAR.MoS2, CONTCAR, OUTCAR (for NELECT). Patterns and species are options.; --metals: the list substituted for {m}.
+- **Outputs:** Per system, to stdout; with --json, a summary keyed by system directory with dN_lower_e, dN_upper_e, original_definition_to_lower_e, original_definition_to_upper_e, N_total_change_e, N_AB_minus_NELECT_e and the electron counts.
 - **Python packages:** numpy, pymatgen
 - **External programs:** -
-- **Status detail:** SyntaxError at line 85: the assignment 'tran1=' has no right-hand side. The intended expression cannot be recovered from the code.
-- **Edit before use:** Metal list M (line 7) and the directory pattern '<M>-MoS2/' (lines 13-26).
-- **Known issues (not fixed):**
-  - To check, not fixed: the script divides grid sums by the cell volume (lines 38-40, 69-70). pymatgen's own Chgcar.get_integrated_diff divides by the number of grid points instead (checked in the installed source), which gives the electron count.
-  - Line 56 treats site.z (Cartesian, A) as Cartesian although the comment on line 55 speaks of fractional coordinates; the conversion is commented out.
+- **Status detail:** Rewritten in stage 2A from the documented purpose (the original stopped at an incomplete line). Checked on an analytic case (step densities): transfer of -2 / +2 electrons as constructed. Not yet checked on real CHGCARs.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Known issues:**
+  - A plane partition is not a Bader or Hirshfeld partition; tails of one fragment's density across the plane count for the other.
+  - Assumes the c axis along z, the same grid in all three CHGCARs, and no atoms wrapped across the cell boundary.
+  - Which of the two transfer definitions to quote is the author's decision; both are reported.
+- **Changed from the original script:**
+  - Rewritten from the documented purpose: the right-hand side of line 85 ('tran1=') was not recoverable; the variable was never used.
+  - Electrons are grid sum / N_grid; the original divided grid sums by the cell volume, which does not give electrons.
+  - Adds the plane-partitioned transfer of the density difference, alongside the original definition.
+  - NELECT is read from the 'NELECT =' line of OUTCAR instead of pymatgen's Outcar parser, and compared with the integrated charge.
+  - The interface uses fractional z (the original used Cartesian z divided by c_zz, the same thing when c is along z).
 
 ## chem_group_count
 
@@ -263,7 +285,7 @@ Count CH, CH2, CH3, CH4, hydroxyl and water groups in a structure from O-H and C
 - **Python packages:** numpy
 - **External programs:** -
 - **Status detail:** Command-line interface; --help works.
-- **Known issues (not fixed):**
+- **Known issues:**
   - The reader takes coordinate lines as Cartesian and adds Cartesian lattice translations; it does not read the Direct/Cartesian line. For a file in Direct coordinates the distances are wrong.
   - Assumes no 'Selective dynamics' line (coordinates read from line 9).
 
@@ -278,7 +300,7 @@ Self-diffusion coefficient from a velocity autocorrelation function by the Green
 - **Outputs:** diffusion_coefficients.csv (Crystal, Diffusion Coefficient (cm^2/s)).
 - **Python packages:** numpy, pandas
 - **External programs:** -
-- **Known issues (not fixed):**
+- **Known issues:**
   - Unit assumption: the factor 1e4 converts m^2/s to cm^2/s, so the VACF column must be in m^2/s^2. This is not stated in the file.
   - Files that give NaN are collected in error_files but never reported.
   - Uses np.trapz, deprecated in NumPy 2.0 in favour of np.trapezoid.
@@ -297,7 +319,7 @@ Read the 6x6 elastic tensor from an OUTCAR (kBar, divided by 10 to GPa), compute
 - **Status detail:** Placeholder path to set before use; see also the known issues, which stop it from running on current NumPy.
 - **Edit before use:** path0 (line 99, placeholder) and the project sub-folder appended on line 105.
 - **Needs:** numpy<1.24
-- **Known issues (not fixed):**
+- **Known issues:**
   - Line 37 uses np.float, removed in NumPy 1.24 (checked: absent in 1.26.4). The script fails on the first call to get_elastic_tensor on NumPy >= 1.24.
   - Lines 143-147 build the summary table from a Python set {Kv, Kr, Gv, Gr, Kvrh, Gvrh, mu}. A set is unordered and drops equal values, so the labels written to output.csv are not guaranteed to match the numbers. Checked: a set of floats is reordered when passed to a DataFrame.
   - sys.exit(-1) on line 154 makes everything after it (directional plots) unreachable.
@@ -315,7 +337,7 @@ Random-forest regression of the bulk modulus K_VRH on matminer's elastic-tensor 
 - **Python packages:** numpy, pandas, scikit-learn, matminer, figrecipes
 - **External programs:** network access for the dataset download
 - **Needs:** matminer<0.9.2
-- **Known issues (not fixed):**
+- **Known issues:**
   - The VASPtools README says cross-validation; the code does a single 80/20 split (cross_val_score and KFold are imported but not used).
   - The residual plot imports figrecipes (line 63), an old matminer plotting package; if it is missing the script fails after printing the metrics.
   - Fails at import on matminer 0.9.2 (checked): line 7 imports CompositionToOxidComposition from matminer.featurizers.composition, but in 0.9.2 it lives in matminer.featurizers.conversions. The version where it moved was not checked, so the constraint below only excludes what was tested.
@@ -346,7 +368,7 @@ Build two-atom cells (sites at 0,0,0 and 1/2,1/2,1/2) for element pairs over a g
 - **Python packages:** pymatgen
 - **External programs:** -
 - **Edit before use:** elements and the a, b, c, alpha, beta, gamma ranges (lines 15-26).
-- **Known issues (not fixed):**
+- **Known issues:**
   - The angle ranges are looped over but never used: the lattice is always orthogonal [[a,0,0],[0,b,0],[0,0,c]] (line 36), so the angle loop only produces duplicates.
   - The files written are all generated structures (line 57), not the unique ones found by StructureMatcher.
   - The VASPtools README mentions an output directory argument; the script writes to the working directory.
@@ -364,7 +386,7 @@ Fetch all Materials Project entries in the Si-Li-C-O chemical system, tabulate f
 - **External programs:** network access to Materials Project
 - **Status detail:** Placeholder output path and API key to set before use.
 - **Edit before use:** path (line 45, placeholder); MPRester API key (line 48, placeholder); chemical system comp (line 50).
-- **Known issues (not fixed):**
+- **Known issues:**
   - sys.exit(-1) on line 121 stops the script after the POSCAR export. Everything below is unreachable and refers to names that are never defined (e.g. compound_plotter, df['Lattice Constant']).
   - The VASPtools README promises JSON or CSV descriptor files; that code is in the unreachable part.
 
@@ -380,7 +402,7 @@ Huang-Rhys factor S and effective phonon energy for an optical transition: energ
 - **Python packages:** numpy, matplotlib (optional, for --plot), ase (optional; built-in parsers otherwise)
 - **External programs:** -
 - **Status detail:** Command-line interface; --help works.
-- **Known issues (not fixed):**
+- **Known issues:**
   - Run with no subcommand, or with 'demo', it computes on random synthetic structures (np.random, seed 42). Those numbers are illustrative only and must never be reported as results.
   - The demo docstring says 215 atoms; the code uses N = 64.
   - The header calls the file auto-generated. No benchmark against a system with a known answer is in this repository: validate before production use.
@@ -399,7 +421,7 @@ Standardise the first 49 feature columns of a dataset and plot a 2D UMAP embeddi
 - **Status detail:** Dataset-specific file name and column layout in the source.
 - **Edit before use:** Input file name (line 16), dropped columns (line 23), feature column range (lines 40-43), class labels (line 59).
 - **Needs:** pandas<2.0
-- **Known issues (not fixed):**
+- **Known issues:**
   - umap_test.dropna(0) on line 31 passes the axis positionally, which pandas >= 2.0 rejects. Checked: TypeError on pandas 2.3.2.
 
 ## variables_correlations
@@ -416,7 +438,7 @@ For a Si-C-Li-O dataset: histogram of bulk modulus, bulk modulus versus element 
 - **Status detail:** Dataset-specific file name and columns in the source.
 - **Edit before use:** Input file name (line 15) and elements_to_include (line 19).
 - **Needs:** pandas<2.0
-- **Known issues (not fixed):**
+- **Known issues:**
   - df.corr() on line 48 runs on a frame that contains text columns; pandas >= 2.0 raises ValueError. Checked on pandas 2.3.2.
   - The 'element fraction' on line 21 counts substring occurrences in the string form of a list divided by the string length; it is not a stoichiometric fraction.
 
@@ -432,7 +454,7 @@ Identify in-gap defect bands for both spin channels from EIGENVAL (between the b
 - **Python packages:** pandas
 - **External programs:** vaspkit (on PATH)
 - **Edit before use:** VASPKIT_INPUT_TEMPLATE (line 98) if your VASPKIT version uses a different menu sequence for task 511.
-- **Known issues (not fixed):**
+- **Known issues:**
   - Only k-point 1 is used for band detection and extraction.
 
 ## freysoldt_nv
@@ -448,7 +470,7 @@ For an NV centre in diamond: parse bulk, NV0 and NV- calculations with doped, ap
 - **External programs:** -
 - **Status detail:** Placeholder paths to set before use.
 - **Edit before use:** bulk_path, nv0_path, nvm_path (lines 30-32, placeholders); DIELECTRIC = 5.7 (line 34, diamond).
-- **Known issues (not fixed):**
+- **Known issues:**
   - Lines 10-22 replace a private doped function (_get_species_from_composition_diff). This depends on doped's internals and may break with other doped versions.
   - Labels, charge states (0, -1) and the dielectric constant are specific to NV in diamond.
   - The neutral state is parsed with skip_corrections=True and no correction is applied to it (correct for q = 0).
@@ -465,7 +487,7 @@ From a relaxed bilayer CONTCAR: vacuum thickness, double-layer thickness, and in
 - **Python packages:** numpy, pymatgen, scikit-learn
 - **External programs:** -
 - **Edit before use:** cut = 0.9 (line 26): fractional z above which atoms are wrapped down by 1.
-- **Known issues (not fixed):**
+- **Known issues:**
   - Assumes Direct coordinates, no 'Selective dynamics' line, and the c axis along z (only the z component of c is used).
   - The interlayer distance is the separation of the two cluster centres (mean z of each layer), not the closest approach between layers.
 
@@ -481,7 +503,7 @@ Vector-PDF Kohn-Sham level-scheme template: VB/CB continua as gradients, one col
 - **Python packages:** numpy, matplotlib
 - **External programs:** -
 - **Edit before use:** The EXAMPLE data (line 278) for your own levels.
-- **Known issues (not fixed):**
+- **Known issues:**
   - The EXAMPLE energies in the file only illustrate the layout. Do not cite them as results.
 
 ## phonopy_thermal_compare
@@ -497,7 +519,7 @@ Plot Helmholtz free energy, entropy, heat capacity and energy versus temperature
 - **External programs:** -
 - **Status detail:** Project-specific directory names in the source; missing directories are skipped with a warning.
 - **Edit before use:** phase_dirs, labels, colors, linestyles (lines 35-59) and the output name (line 106).
-- **Known issues (not fixed):**
+- **Known issues:**
   - Quantities are plotted as stored in thermal_properties.yaml (kJ/mol and J/K/mol according to the code comments); cells of different size are not normalised to a common formula unit.
 
 ## pdos_states_overlap
@@ -514,7 +536,7 @@ For every directory containing a 'dos' sub-folder: plot element- and orbital-res
 - **Status detail:** Placeholder paths to set before use.
 - **Edit before use:** Line 323 (placeholder vasprun.xml, read but not used afterwards) and root_path on line 326 (placeholder).
 - **Needs:** scipy<1.14
-- **Known issues (not fixed):**
+- **Known issues:**
   - Imports scipy.integrate.simps (line 23), removed in SciPy 1.14. Checked: SciPy 1.13.1 warns that it will be removed in 1.14.0.
   - The overlap uses only the first spin channel of each DOS (lines 48-53); for spin-polarised runs the second channel is ignored.
   - The overlap is not normalised, so its value depends on the pDOS magnitude and units.
@@ -544,7 +566,7 @@ For each immediate sub-directory with a vasprun.xml, plot the element-projected 
 - **Python packages:** matplotlib, pymatgen
 - **External programs:** -
 - **Edit before use:** Energy window x_min, x_max (line 26).
-- **Known issues (not fixed):**
+- **Known issues:**
   - max_density is overwritten for each element (line 36) instead of taking the maximum over elements, so the normalisation uses the last element only and curves can exceed the fixed y-limit of 1.
 
 ## plot_bandstructure
@@ -570,7 +592,7 @@ Kohn-Sham eigenvalues per spin channel at k-point 1, referenced to an automatica
 - **Outputs:** <dirname>_shifted.png
 - **Python packages:** numpy, pandas, matplotlib
 - **External programs:** -
-- **Known issues (not fixed):**
+- **Known issues:**
   - The VBM reference is the spin-down eigenvalue of the detected VBM band at k-point 1.
 
 ## plot_energy_levels
@@ -586,7 +608,7 @@ Kohn-Sham eigenvalues per spin channel from EIGENVAL, referenced to a Fermi ener
 - **External programs:** -
 - **Status detail:** Runs, but with values from one specific calculation in the source. Prefer plot_defect_levels.py.
 - **Edit before use:** Line 169: the Fermi energy read from OUTCAR is overwritten with -1.46 eV. Line 138: band window fixed to 1021-1025.
-- **Known issues (not fixed):**
+- **Known issues:**
   - The energy reference is the hard-coded -1.46 eV (line 169), not the value just read from OUTCAR.
   - find_homo_lumo assumes a closed shell (HOMO = NELECT/2) and the spin-up channel only.
 
@@ -602,24 +624,31 @@ Publication pDOS for one or several systems: built-in vasprun.xml/DOSCAR parser,
 - **Python packages:** numpy, matplotlib
 - **External programs:** -
 - **Status detail:** Command-line interface; --help works. pymatgen is used if present but not required.
-- **Known issues (not fixed):**
+- **Known issues:**
   - Help texts of the options are in Italian.
 
 ## bond_angle_histograms
 
-`VASPtools/radial_distr_funct.py` · python · structure-analysis · status: **NOT WORKING**
+`VASPtools/radial_distr_funct.py` · python · structure-analysis · status: **ok**
 
-Intended: Gaussian-broadened histograms of bond lengths per element pair (0.9-2.0 A) and of bond angles (Au-Au-Au, 80-100 degrees, cutoff 3 A). The README calls it a radial distribution function; it is a broadened distance histogram, not g(r).
+Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR.
 
-- **Run:** `Not usable as written.`
-- **Inputs:** Structure file given as the only argument (default CONTCAR.txt).
-- **Outputs:** anaDistances.dat (and anaAngles.dat if angles are enabled); plots shown on screen.
+- **Run:** `python VASPtools/radial_distr_funct.py CONTCAR --xmax 2.0 [--angles --central Au --ligand Au --cutoff 3.0]`
+- **Inputs:** Structure file readable by pymatgen (default CONTCAR.txt, as in the original).
+- **Outputs:** anaDistances.dat and anaDistances.pdf/.png; with --angles, anaAngles.dat and anaAngles.pdf/.png; a .provenance.json for each.
 - **Python packages:** numpy, scipy, matplotlib, pymatgen
 - **External programs:** -
-- **Status detail:** Two faults, each enough to stop it. (1) It calls mg.Structure and mg.Element on the top-level pymatgen package (lines 30, 93); current pymatgen has no such attributes (checked), so it fails with AttributeError. (2) Line 186 skips every pair with distance <= xmax and keeps the others, so the histogram on [xmin, xmax] holds only the tails of Gaussians centred outside the window. The condition looks inverted, but the intended form is the author's call.
-- **Edit before use:** Histogram ranges, sigma, centralAtom/ligandAtom (lines 36-67).
-- **Known issues (not fixed):**
-  - Prints debug output for every atom pair and prints 'stop' at import (line 139).
+- **Status detail:** Runs. Checked on cubic diamond (3x3x3, a = 3.567 A): the first-shell C-C histogram integrates to 432 pairs (216 x 4 / 2) and the C-C-C angle peaks at 109.45 degrees.
+- **Known issues:**
+  - Distances use the minimum-image convention, so pairs beyond half the cell length are missed in small cells.
+  - The histogram is a sum of normalised Gaussians (counts per Angstrom); it is not divided by the shell volume or density, so it is not g(r).
+- **Changed from the original script:**
+  - Imports Structure and Element from pymatgen.core (top-level pymatgen.Structure no longer exists).
+  - Line 186 condition inverted to keep distances <= xmax, as its comment says ('xmax act as a cutoff'); before, only the pairs beyond the cutoff were kept.
+  - get_neighbors returns Neighbor objects in current pymatgen; the angle code reads nn_distance from them.
+  - Debug prints removed (one per atom pair, and 'stop' at import).
+  - Figures are saved (PDF and PNG) instead of only shown; --show opens them; --no-plot skips them.
+  - Options for all parameters that were hard-coded (sigma, ranges, species, cutoff).
 
 ## generate_bilayer_notebook
 
@@ -633,5 +662,5 @@ Scratch notebook from the development of GenerateBilayers.py. It holds a single 
 - **Python packages:** pymatgen
 - **External programs:** jupyter
 - **Status detail:** Valid notebook JSON; nothing to run.
-- **Known issues (not fixed):**
+- **Known issues:**
   - Imports from pymatgen.analysis.interface, a path that pymatgen itself warns will be removed; GenerateBilayers.py uses pymatgen.analysis.interfaces.zsl.

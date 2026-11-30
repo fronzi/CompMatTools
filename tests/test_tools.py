@@ -43,7 +43,7 @@ REQUIRED_KEYS = {
 }
 # Known syntax errors (tool id -> line). If one of these starts to parse, the script was
 # fixed: update its status in catalog.json and remove it from here.
-KNOWN_SYNTAX_ERRORS = {"c3v_defects": 16, "charge_transfer": 85}
+KNOWN_SYNTAX_ERRORS: dict[str, int] = {}
 
 
 def params(pred):

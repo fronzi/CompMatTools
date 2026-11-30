@@ -149,8 +149,15 @@ def render_markdown(catalog: dict | None = None) -> str:
             lines.append("- **Edit before use:** " + " ".join(t["edit_before_use"]))
         if t["version_constraints"]:
             lines.append("- **Needs:** " + ", ".join(f"{k}{v}" for k, v in t["version_constraints"].items()))
+        if t.get("json_output"):
+            lines.append("- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)")
+        if t.get("wrappers"):
+            lines.append("- **Old paths kept as wrappers:** " + ", ".join(f"`{w}`" for w in t["wrappers"]))
         if t["known_issues"]:
-            lines.append("- **Known issues (not fixed):**")
+            lines.append("- **Known issues:**")
             lines += [f"  - {i}" for i in t["known_issues"]]
+        if t.get("changes"):
+            lines.append("- **Changed from the original script:**")
+            lines += [f"  - {i}" for i in t["changes"]]
         lines.append("")
     return "\n".join(lines)

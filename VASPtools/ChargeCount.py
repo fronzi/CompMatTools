@@ -1,36 +1,93 @@
+"""Electrons below and above an interface plane in a CHGCAR (e.g. a metal/MoS2 slab).
+
+    python ChargeCount.py [CHGCAR] [--poscar POSCAR] [--lower Au] [--upper S] [--json out.json]
+
+The interface is the plane halfway (in fractional z) between the highest atom of the
+lower species and the lowest atom of the upper species. VASP stores rho(r) * V_cell on
+the grid, so the electron count in a region is (sum of grid values) / N_grid.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
 from pymatgen.io.vasp import Chgcar, Poscar
 import numpy as np
 
-# Load the CHGCAR file
-chgcar = Chgcar.from_file("CHGCAR")
+try:
+    from compmattools.provenance import add_json_argument, write_summary
+except ImportError:  # running from a clone without `pip install`
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from compmattools.provenance import add_json_argument, write_summary
 
-# Get the charge density data (returns a 3D numpy array)
-charge_density = chgcar.data['total']
+TOOL_ID = "charge_count"
 
-# Calculate the total charge
-total_charge = np.sum(charge_density)
-print(f"Total charge: {total_charge}")
+ASSUMPTIONS = [
+    "CHGCAR grid values are rho(r) * V_cell (VASP convention); electrons = grid sum / N_grid.",
+    "The c axis is along z and a, b lie in the xy plane, so a plane of constant fractional z is a plane of constant z.",
+    "The interface is halfway in fractional z between the highest lower-species atom and the lowest upper-species atom; atoms wrapped across the cell boundary are not unwrapped.",
+    "The 'total' density is used (for spin-polarised runs, up + down).",
+]
 
-# Load the POSCAR file
-poscar = Poscar.from_file("POSCAR")
 
-# Find the uppermost Au atom and the lowest S atom
-au_z_coordinates = [atom[2] for atom in poscar.structure.frac_coords if atom.species_string == "Au"]
-s_z_coordinates = [atom[2] for atom in poscar.structure.frac_coords if atom.species_string == "S"]
-uppermost_au_z = max(au_z_coordinates)
-lowest_s_z = min(s_z_coordinates)
+def interface_fraction(structure, lower, upper):
+    """Fractional z of the plane between the top `lower` atom and the bottom `upper` atom."""
+    lower_z = [site.frac_coords[2] for site in structure if site.species_string == lower]
+    upper_z = [site.frac_coords[2] for site in structure if site.species_string == upper]
+    if not lower_z or not upper_z:
+        raise ValueError(f"no {lower if not lower_z else upper} atoms in the structure")
+    return (max(lower_z) + min(upper_z)) / 2
 
-# Take the average of the uppermost Au atom and the lowest S atom to find the interface
-interface_z = (uppermost_au_z + lowest_s_z) / 2
 
-# Convert the interface z-coordinate from fractional to Cartesian coordinates
-interface_z_cart = interface_z * poscar.structure.lattice.matrix[2][2]
+def partition(density, interface_frac):
+    """Grid sums and electron counts below and above a plane of constant fractional z."""
+    n_grid = density.size
+    index = int(interface_frac * density.shape[-1])
+    raw = {"total": float(np.sum(density)),
+           "below": float(np.sum(density[:, :, :index])),
+           "above": float(np.sum(density[:, :, index:]))}
+    return index, raw, {k: v / n_grid for k, v in raw.items()}
 
-# Convert the interface z-coordinate from Cartesian to grid coordinates
-interface_index = int(interface_z_cart / chgcar.structure.lattice.matrix[2][2] * charge_density.shape[-1])
 
-# Calculate the charge above and below the interface
-charge_below_interface = np.sum(charge_density[:, :, :interface_index])
-charge_above_interface = np.sum(charge_density[:, :, interface_index:])
-print(f"Charge below interface: {charge_below_interface}")
-print(f"Charge above interface: {charge_above_interface}")
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("chgcar", nargs="?", default="CHGCAR")
+    p.add_argument("--poscar", default="POSCAR", help="structure used to place the interface (default POSCAR)")
+    p.add_argument("--lower", default="Au", help="species below the interface (default Au)")
+    p.add_argument("--upper", default="S", help="species above the interface (default S)")
+    add_json_argument(p)
+    a = p.parse_args(argv)
+
+    chgcar = Chgcar.from_file(a.chgcar)
+    density = chgcar.data["total"]
+    structure = Poscar.from_file(a.poscar).structure
+    frac = interface_fraction(structure, a.lower, a.upper)
+    index, raw, electrons = partition(density, frac)
+
+    print(f"Grid: {density.shape}, N_grid = {density.size}")
+    print(f"Interface at fractional z = {frac:.6f} (grid index {index} of {density.shape[-1]})")
+    print(f"Electrons, total:            {electrons['total']:.6f}")
+    print(f"Electrons below interface:   {electrons['below']:.6f}")
+    print(f"Electrons above interface:   {electrons['above']:.6f}")
+    print(f"(raw grid sums, as printed by the original script: total {raw['total']:.6g}, "
+          f"below {raw['below']:.6g}, above {raw['above']:.6g})")
+
+    if a.json_out:
+        write_summary(
+            a.json_out, TOOL_ID, __file__,
+            results={
+                "N_electrons_total": electrons["total"],
+                "N_electrons_below": electrons["below"],
+                "N_electrons_above": electrons["above"],
+                "grid_sum_total": raw["total"], "grid_sum_below": raw["below"], "grid_sum_above": raw["above"],
+                "n_grid": int(density.size), "grid_shape": list(density.shape),
+                "interface_frac_z": frac, "interface_grid_index": index,
+                "lower_species": a.lower, "upper_species": a.upper,
+            },
+            inputs=[a.chgcar, a.poscar], assumptions=ASSUMPTIONS, argv=argv,
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

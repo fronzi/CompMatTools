@@ -6,15 +6,20 @@
   "description": "Catalogue of the scripts in this repository, for people and for agents. Read it before writing a new script from scratch.",
   "provenance": {
     "built": "2026-12-01",
-    "method": "Every entry was written from the script's source code and the folder READMEs. No script was run on real data.",
+    "method": "Every entry was written from the script's source code and the folder READMEs. Stage 1 ran no script on data. Stage 2 runs are smoke checks on analytic or code-generated cases, named in each status_detail; none is a validation against a reference calculation.",
     "status_values": {
       "validated": "A test in tests/ compares the tool's output with a known answer (an analytic case or a reference calculation). The entry says whether that is a validation (nothing fitted) or a calibration.",
       "ok": "Parses, and nothing in the source points at a particular machine or project. It may still need its standard input files in the working directory, and may have the known issues listed.",
       "hardcoded_paths": "Input locations or dataset-specific file names are fixed in the source (explicit placeholders or project folder names). Edit the lines listed in edit_before_use before running.",
       "broken": "Cannot produce its intended output as written: a syntax error, or an error or logic fault reached on every input. See status_detail. Not fixed on purpose: the correct fix is the author's decision."
     },
-    "known_issues": "Known issues were found by reading the code. Claims about removed library APIs were checked on 2026-12-01 against numpy 1.26.4, scipy 1.13.1, pandas 2.3.2 and the pymatgen installed in the author's environment. They are listed so that a caller is not surprised; none has been fixed.",
-    "version_constraints": "Upper bounds a script needs to run as written, inferred from the known issues. They are not enforced by pyproject.toml; the test suite skips a script whose constraint the installed environment does not meet."
+    "known_issues": "Known issues were found by reading the code. Claims about removed library APIs were checked on 2026-12-01 against numpy 1.26.4, scipy 1.13.1, pandas 2.3.2 and the pymatgen installed in the author's environment. Stage 2 (December 2026) fixed some of them; each fix is listed under the tool's 'changes', and the issues still open stay under 'known_issues'.",
+    "version_constraints": "Upper bounds a script needs to run as written, inferred from the known issues. They are not enforced by pyproject.toml; the test suite skips a script whose constraint the installed environment does not meet.",
+    "fields": {
+      "json_output": "true if the tool accepts --json FILE and writes a machine-readable summary plus FILE.provenance.json (see compmattools/provenance.py).",
+      "changes": "Behaviour changes made in stage 2 relative to the original script, with the reason. Empty if only the interface changed.",
+      "wrappers": "Older file paths kept for backwards compatibility that call this tool."
+    }
   },
   "tools": [
     {
@@ -34,7 +39,10 @@
       "status_detail": "Runs as is, but it plots only the numbers typed into the source.",
       "known_issues": ["The normalised times (values near 1) are annotated at y = normalised value on an axis in seconds, so the labels sit near the bottom of the bars rather than at their tops."],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "speedup_efficiency_single_node",
@@ -53,7 +61,10 @@
       "status_detail": "Runs on the shipped example CSV.",
       "known_issues": ["The folder README names the example CSV '222_111kp_CPU_scf.csv'; the code reads 'SCF_222_111kp.csv'."],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "speedup_efficiency_multiple_nodes",
@@ -75,7 +86,10 @@
         "Efficiency is renormalised to its maximum within each node group (line 48), so curves for different node counts are not on a common absolute scale."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "orca_ir_raman",
@@ -94,7 +108,10 @@
       "status_detail": "Command-line interface; --help works.",
       "known_issues": [],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "orca_homo_lumo_cubes",
@@ -113,7 +130,10 @@
       "status_detail": "Shell syntax checks with bash -n.",
       "known_issues": [],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "g16_homo_lumo_gap",
@@ -132,7 +152,10 @@
       "status_detail": "Shell syntax checks with bash -n.",
       "known_issues": [],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "vesta_render_wavefunctions",
@@ -151,7 +174,10 @@
       "status_detail": "Shell syntax checks with bash -n.",
       "known_issues": [],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "poscar_layer_distances",
@@ -170,7 +196,10 @@
       "status_detail": "",
       "known_issues": ["Despite the file name, it reports distances within each layer, not between layers."],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "bandgap_collect",
@@ -189,7 +218,10 @@
       "status_detail": "",
       "known_issues": ["Files that fail to parse are skipped with a printed message and do not appear in the CSV."],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "bandstructure_overlay",
@@ -211,7 +243,10 @@
         "Only the first spin channel of the first calculation's band dictionary is plotted for all three runs (line 16)."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "c3v_defects",
@@ -219,18 +254,31 @@
       "language": "python",
       "codes": ["VASP"],
       "category": "defects",
-      "purpose": "Intended: substitute the central atom of a diamond supercell, its neighbours and second neighbours (or remove them, 'V' = vacancy) to build a C3v defect, and write a POSCAR.",
-      "inputs": ["Intended: an ASE Atoms diamond supercell and a list of four substituent symbols."],
-      "outputs": ["Intended: POSCAR of the defect cell."],
+      "purpose": "Substitute or remove atoms around the atom closest to the centre of a diamond supercell, to build C3v-type defects such as NV: the centre, its first neighbour, its other neighbours, and the carbon neighbours of the first neighbour each get a symbol or 'V' (vacancy). Writes a POSCAR.",
+      "inputs": ["Pristine diamond supercell in POSCAR format (default POSCAR).", "--elements: four symbols, e.g. V N C C for NV."],
+      "outputs": ["Defect POSCAR (default POSCAR_C3v) and POSCAR_C3v.provenance.json."],
       "dependencies": {"python": ["numpy", "ase"], "external": []},
-      "usage": "Not runnable as written.",
-      "cli": "none",
+      "usage": "python VASPtools/C3vDefects.py POSCAR --elements V N C C -o POSCAR_NV",
+      "cli": "argparse",
       "edit_before_use": [],
-      "status": "broken",
-      "status_detail": "IndentationError at line 16: the docstring of substitute_and_write is indented 6 spaces and the body 4. In addition, the file only defines functions and has no code that reads a structure or calls them, so it would produce nothing even after the indentation is fixed.",
-      "known_issues": [],
+      "status": "ok",
+      "status_detail": "Runs. Checked on a 216-atom cubic diamond cell built with ASE: V N C C gives 215 atoms with one N next to the vacancy.",
+      "known_issues": [
+        "The centre is found from half the cell diagonal (find_central_atom), which assumes an orthogonal cell.",
+        "Which neighbour is 'first' follows ASE's NeighborList order, not a crystallographic direction.",
+        "The species order in the written POSCAR follows the atom order, so species can repeat (e.g. 'C N C'); the POTCAR must follow the same order, or sort the file first.",
+        "In the second-shell step the central atom is also a carbon neighbour of the first neighbour, unless it was substituted; with some --elements combinations it is marked twice. The script now stops with an error instead of deleting a wrong atom."
+      ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": true,
+      "json_output": false,
+      "changes": [
+        "Docstring indentation fixed (was an IndentationError at line 16).",
+        "Added a command-line driver (the file had none).",
+        "Cutoff is an option (default 1.6 A, as before).",
+        "New check: stops if the same site is marked as a vacancy twice; before, the second deletion removed an unrelated atom."
+      ],
+      "wrappers": []
     },
     {
       "id": "charge_count",
@@ -238,21 +286,29 @@
       "language": "python",
       "codes": ["VASP"],
       "category": "charge-analysis",
-      "purpose": "Intended: total charge in a CHGCAR, and the charge below and above an Au/S interface plane placed midway between the top Au and the bottom S atom.",
-      "inputs": ["CHGCAR and POSCAR in the working directory (Au and S atoms expected)."],
-      "outputs": ["Text on stdout."],
+      "purpose": "Electrons below and above an interface plane in a CHGCAR (e.g. a metal/MoS2 slab). The plane is halfway in fractional z between the highest atom of the lower species and the lowest atom of the upper species. Electron counts are grid sums divided by the number of grid points.",
+      "inputs": ["CHGCAR (default ./CHGCAR).", "Structure file used to place the interface (default ./POSCAR).", "--lower / --upper species (defaults Au and S, as in the original)."],
+      "outputs": ["Electron counts to stdout; with --json, a summary with N_electrons_total, N_electrons_below, N_electrons_above, the raw grid sums and the interface position."],
       "dependencies": {"python": ["numpy", "pymatgen"], "external": []},
-      "usage": "Not runnable as written.",
-      "cli": "none",
-      "edit_before_use": ["Species 'Au' and 'S' are hard-coded (lines 18-19)."],
-      "status": "broken",
-      "status_detail": "AttributeError on every input at line 18: the loop iterates over structure.frac_coords (numpy arrays) and reads .species_string, which arrays do not have. Checked: numpy arrays have no species_string attribute.",
+      "usage": "python VASPtools/ChargeCount.py CHGCAR --poscar POSCAR --lower Au --upper S --json charge.json",
+      "cli": "argparse",
+      "edit_before_use": [],
+      "status": "ok",
+      "status_detail": "Runs. Checked on an analytic case (uniform density of 10 electrons, plane at z = 0.3): 3 and 7 electrons.",
       "known_issues": [
-        "To check, not fixed: the script prints the raw grid sum of the CHGCAR data as 'Total charge'. VASP stores rho(r) x V_cell on the grid, and pymatgen's own Chgcar.get_integrated_diff divides grid sums by the number of grid points (checked in the installed source), so the electron count is sum/N_grid.",
-        "The interface index assumes the c axis is along z (line 27)."
+        "Assumes the c axis along z with a and b in the xy plane.",
+        "No unwrapping: an atom wrapped across the cell boundary can move the interface plane.",
+        "The plane index is floor(z_frac x N_z), as in the original, so the plane lies on the grid point at or below the midpoint."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": true,
+      "json_output": true,
+      "changes": [
+        "Line 18 fixed: it read .species_string from numpy rows of frac_coords (AttributeError on every input); it now iterates over sites.",
+        "Reports electrons (grid sum / N_grid). The original printed the raw grid sum as 'Total charge'; the raw sums are still printed and saved, labelled as such.",
+        "Species and file names are options (defaults as before)."
+      ],
+      "wrappers": []
     },
     {
       "id": "charge_transfer",
@@ -260,21 +316,31 @@
       "language": "python",
       "codes": ["VASP"],
       "category": "charge-analysis",
-      "purpose": "Intended: for a series of metal/MoS2 heterostructures (M = Au, Ni, Cu, Ag, Pd, Al), split the CHGCAR at the metal/S interface and compare with the isolated-fragment densities to estimate charge transfer.",
-      "inputs": ["One directory per system named '<M>-MoS2/' containing OUTCAR, CONTCAR, CHGCAR, CHGCAR.<M> and CHGCAR.MoS2. The VASPtools README lists only CHGCAR, CONTCAR, OUTCAR."],
-      "outputs": ["Text on stdout."],
+      "purpose": "Charge transfer across a metal/MoS2-type interface, for a series of systems, from the CHGCARs of the combined system and of the two isolated fragments in the same cell. Reports the plane-partitioned transfer dN_lower = N_below(AB) - N_below(A) - N_below(B) (and above), the original script's definition N_below(AB) - N_total(A), and a check of the electron count against NELECT.",
+      "inputs": ["Per system directory (default pattern '{m}-MoS2'): CHGCAR, CHGCAR.{m}, CHGCAR.MoS2, CONTCAR, OUTCAR (for NELECT). Patterns and species are options.", "--metals: the list substituted for {m}."],
+      "outputs": ["Per system, to stdout; with --json, a summary keyed by system directory with dN_lower_e, dN_upper_e, original_definition_to_lower_e, original_definition_to_upper_e, N_total_change_e, N_AB_minus_NELECT_e and the electron counts."],
       "dependencies": {"python": ["numpy", "pymatgen"], "external": []},
-      "usage": "Not runnable as written.",
-      "cli": "none",
-      "edit_before_use": ["Metal list M (line 7) and the directory pattern '<M>-MoS2/' (lines 13-26)."],
-      "status": "broken",
-      "status_detail": "SyntaxError at line 85: the assignment 'tran1=' has no right-hand side. The intended expression cannot be recovered from the code.",
+      "usage": "python VASPtools/ChargeTransfer.py --metals Au Ni Cu Ag Pd Al --json transfer.json",
+      "cli": "argparse",
+      "edit_before_use": [],
+      "status": "ok",
+      "status_detail": "Rewritten in stage 2A from the documented purpose (the original stopped at an incomplete line). Checked on an analytic case (step densities): transfer of -2 / +2 electrons as constructed. Not yet checked on real CHGCARs.",
       "known_issues": [
-        "To check, not fixed: the script divides grid sums by the cell volume (lines 38-40, 69-70). pymatgen's own Chgcar.get_integrated_diff divides by the number of grid points instead (checked in the installed source), which gives the electron count.",
-        "Line 56 treats site.z (Cartesian, A) as Cartesian although the comment on line 55 speaks of fractional coordinates; the conversion is commented out."
+        "A plane partition is not a Bader or Hirshfeld partition; tails of one fragment's density across the plane count for the other.",
+        "Assumes the c axis along z, the same grid in all three CHGCARs, and no atoms wrapped across the cell boundary.",
+        "Which of the two transfer definitions to quote is the author's decision; both are reported."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": true,
+      "json_output": true,
+      "changes": [
+        "Rewritten from the documented purpose: the right-hand side of line 85 ('tran1=') was not recoverable; the variable was never used.",
+        "Electrons are grid sum / N_grid; the original divided grid sums by the cell volume, which does not give electrons.",
+        "Adds the plane-partitioned transfer of the density difference, alongside the original definition.",
+        "NELECT is read from the 'NELECT =' line of OUTCAR instead of pymatgen's Outcar parser, and compared with the integrated charge.",
+        "The interface uses fractional z (the original used Cartesian z divided by c_zz, the same thing when c is along z)."
+      ],
+      "wrappers": []
     },
     {
       "id": "chem_group_count",
@@ -296,7 +362,10 @@
         "Assumes no 'Selective dynamics' line (coordinates read from line 9)."
       ],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "diffusion_green_kubo",
@@ -319,7 +388,10 @@
         "Uses np.trapz, deprecated in NumPy 2.0 in favour of np.trapezoid."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "elastic_properties",
@@ -343,7 +415,10 @@
         "To check: the directional functions use the Voigt order (xx, yy, zz, yz, xz, xy); VASP prints the tensor as XX YY ZZ XY YZ ZX. The bulk and shear moduli are unaffected (sums over the shear diagonal), the directional quantities are."
       ],
       "version_constraints": {"numpy": "<1.24"},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "elastic_tensor_ml",
@@ -366,7 +441,10 @@
         "Fails at import on matminer 0.9.2 (checked): line 7 imports CompositionToOxidComposition from matminer.featurizers.composition, but in 0.9.2 it lives in matminer.featurizers.conversions. The version where it moved was not checked, so the constraint below only excludes what was tested."
       ],
       "version_constraints": {"matminer": "<0.9.2"},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "generate_bilayers",
@@ -385,7 +463,10 @@
       "status_detail": "Settings live in a configuration block at the top of the file.",
       "known_issues": [],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "generate_structure_grid",
@@ -408,7 +489,10 @@
         "The VASPtools README mentions an output directory argument; the script writes to the working directory."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "mp_structures_ml",
@@ -430,7 +514,10 @@
         "The VASPtools README promises JSON or CSV descriptor files; that code is in the unreachable part."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "huang_rhys",
@@ -453,7 +540,10 @@
         "The header calls the file auto-generated. No benchmark against a system with a known answer is in this repository: validate before production use."
       ],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "umap_projection",
@@ -472,7 +562,10 @@
       "status_detail": "Dataset-specific file name and column layout in the source.",
       "known_issues": ["umap_test.dropna(0) on line 31 passes the axis positionally, which pandas >= 2.0 rejects. Checked: TypeError on pandas 2.3.2."],
       "version_constraints": {"pandas": "<2.0"},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "variables_correlations",
@@ -494,7 +587,10 @@
         "The 'element fraction' on line 21 counts substring occurrences in the string form of a list divided by the string length; it is not a stoichiometric fraction."
       ],
       "version_constraints": {"pandas": "<2.0"},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "extract_defect_wfc",
@@ -513,7 +609,10 @@
       "status_detail": "",
       "known_issues": ["Only k-point 1 is used for band detection and extraction."],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "freysoldt_nv",
@@ -536,7 +635,10 @@
         "The neutral state is parsed with skip_corrections=True and no correction is applied to it (correct for q = 0)."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "bilayer_info",
@@ -558,7 +660,10 @@
         "The interlayer distance is the separation of the two cluster centres (mean z of each layer), not the closest approach between layers."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "level_scheme_template",
@@ -577,7 +682,10 @@
       "status_detail": "",
       "known_issues": ["The EXAMPLE energies in the file only illustrate the layout. Do not cite them as results."],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "phonopy_thermal_compare",
@@ -596,7 +704,10 @@
       "status_detail": "Project-specific directory names in the source; missing directories are skipped with a warning.",
       "known_issues": ["Quantities are plotted as stored in thermal_properties.yaml (kJ/mol and J/K/mol according to the code comments); cells of different size are not normalised to a common formula unit."],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "pdos_states_overlap",
@@ -619,7 +730,10 @@
         "The overlap is not normalised, so its value depends on the pDOS magnitude and units."
       ],
       "version_constraints": {"scipy": "<1.14"},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "pdos_element",
@@ -638,7 +752,10 @@
       "status_detail": "",
       "known_issues": [],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "pdos_collect_plot",
@@ -657,7 +774,10 @@
       "status_detail": "",
       "known_issues": ["max_density is overwritten for each element (line 36) instead of taking the maximum over elements, so the normalisation uses the last element only and curves can exceed the fixed y-limit of 1."],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "plot_bandstructure",
@@ -676,7 +796,10 @@
       "status_detail": "",
       "known_issues": [],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "plot_defect_levels",
@@ -695,7 +818,10 @@
       "status_detail": "",
       "known_issues": ["The VBM reference is the spin-down eigenvalue of the detected VBM band at k-point 1."],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "plot_energy_levels",
@@ -717,7 +843,10 @@
         "find_homo_lumo assumes a closed shell (HOMO = NELECT/2) and the spin-up channel only."
       ],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "plot_pdos_template",
@@ -736,7 +865,10 @@
       "status_detail": "Command-line interface; --help works. pymatgen is used if present but not required.",
       "known_issues": ["Help texts of the options are in Italian."],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     },
     {
       "id": "bond_angle_histograms",
@@ -744,18 +876,31 @@
       "language": "python",
       "codes": ["VASP"],
       "category": "structure-analysis",
-      "purpose": "Intended: Gaussian-broadened histograms of bond lengths per element pair (0.9-2.0 A) and of bond angles (Au-Au-Au, 80-100 degrees, cutoff 3 A). The README calls it a radial distribution function; it is a broadened distance histogram, not g(r).",
-      "inputs": ["Structure file given as the only argument (default CONTCAR.txt)."],
-      "outputs": ["anaDistances.dat (and anaAngles.dat if angles are enabled); plots shown on screen."],
+      "purpose": "Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR.",
+      "inputs": ["Structure file readable by pymatgen (default CONTCAR.txt, as in the original)."],
+      "outputs": ["anaDistances.dat and anaDistances.pdf/.png; with --angles, anaAngles.dat and anaAngles.pdf/.png; a .provenance.json for each."],
       "dependencies": {"python": ["numpy", "scipy", "matplotlib", "pymatgen"], "external": []},
-      "usage": "Not usable as written.",
-      "cli": "argv",
-      "edit_before_use": ["Histogram ranges, sigma, centralAtom/ligandAtom (lines 36-67)."],
-      "status": "broken",
-      "status_detail": "Two faults, each enough to stop it. (1) It calls mg.Structure and mg.Element on the top-level pymatgen package (lines 30, 93); current pymatgen has no such attributes (checked), so it fails with AttributeError. (2) Line 186 skips every pair with distance <= xmax and keeps the others, so the histogram on [xmin, xmax] holds only the tails of Gaussians centred outside the window. The condition looks inverted, but the intended form is the author's call.",
-      "known_issues": ["Prints debug output for every atom pair and prints 'stop' at import (line 139)."],
+      "usage": "python VASPtools/radial_distr_funct.py CONTCAR --xmax 2.0 [--angles --central Au --ligand Au --cutoff 3.0]",
+      "cli": "argparse",
+      "edit_before_use": [],
+      "status": "ok",
+      "status_detail": "Runs. Checked on cubic diamond (3x3x3, a = 3.567 A): the first-shell C-C histogram integrates to 432 pairs (216 x 4 / 2) and the C-C-C angle peaks at 109.45 degrees.",
+      "known_issues": [
+        "Distances use the minimum-image convention, so pairs beyond half the cell length are missed in small cells.",
+        "The histogram is a sum of normalised Gaussians (counts per Angstrom); it is not divided by the shell volume or density, so it is not g(r)."
+      ],
       "version_constraints": {},
-      "import_safe": true
+      "import_safe": true,
+      "json_output": false,
+      "changes": [
+        "Imports Structure and Element from pymatgen.core (top-level pymatgen.Structure no longer exists).",
+        "Line 186 condition inverted to keep distances <= xmax, as its comment says ('xmax act as a cutoff'); before, only the pairs beyond the cutoff were kept.",
+        "get_neighbors returns Neighbor objects in current pymatgen; the angle code reads nn_distance from them.",
+        "Debug prints removed (one per atom pair, and 'stop' at import).",
+        "Figures are saved (PDF and PNG) instead of only shown; --show opens them; --no-plot skips them.",
+        "Options for all parameters that were hard-coded (sigma, ranges, species, cutoff)."
+      ],
+      "wrappers": []
     },
     {
       "id": "generate_bilayer_notebook",
@@ -774,7 +919,10 @@
       "status_detail": "Valid notebook JSON; nothing to run.",
       "known_issues": ["Imports from pymatgen.analysis.interface, a path that pymatgen itself warns will be removed; GenerateBilayers.py uses pymatgen.analysis.interfaces.zsl."],
       "version_constraints": {},
-      "import_safe": false
+      "import_safe": false,
+      "json_output": false,
+      "changes": [],
+      "wrappers": []
     }
   ]
 }

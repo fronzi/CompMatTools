@@ -1,84 +1,89 @@
 #!/usr/bin/env python
 # -*- coding=utf-8 -*-
-
-from __future__ import print_function, division
-
 """
 script aStruc
 ----------------
 The goal of this script is to calculate all angles and all bonds from a vasprun.xml or POSCAR/CONTCAR file.
+
+Bond-length histograms are Gaussian-broadened counts of interatomic distances per element
+pair (not a normalised radial distribution function g(r)). Distances use the minimum-image
+convention. Bond-angle histograms are for ligand-centre-ligand triplets within a cutoff.
+
+    python radial_distr_funct.py CONTCAR [--xmin 0.9 --xmax 2.0 --sigma 0.05]
+    python radial_distr_funct.py CONTCAR --angles --central Au --ligand Au --cutoff 3.0
 """
 
+from __future__ import print_function, division
+
+import argparse
 import os
 import sys
+from pathlib import Path
+
 import numpy as np
 from scipy.stats import norm
-import pymatgen as mg
+from pymatgen.core import Element, Structure
 import matplotlib.pyplot as plt
 
+try:
+    from compmattools.provenance import add_plot_arguments, save_figure, write_provenance
+except ImportError:  # running from a clone without `pip install`
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from compmattools.provenance import add_plot_arguments, save_figure, write_provenance
 
-def anaStruct(poscar, calcDistance=True, calcAngle=True, plot=True):
+TOOL_ID = "bond_angle_histograms"
+
+
+def anaStruct(poscar, calcDistance=True, calcAngle=True, plot=True, sigma=.05, npts=500, xmin=.9, xmax=2.,
+              amin=80., amax=100., cutoff=3.0, centralAtom="Au", ligandAtom="Au", asigma=.5, anpts=200,
+              outdir=".", show=False, argv=None):
     """ main program """
 
     # load data
-    #struct = 2
     if not os.path.exists(poscar):
-        print("file %s does not exist" % poscar)
-        exit(1)
-    else:
-        print("Read file ", poscar)
-        struct = mg.Structure.from_file(poscar)
-        #print(struct)
-    #print("After")
-    #print(struct)
+        raise FileNotFoundError("file %s does not exist" % poscar)
+    print("Read file ", poscar)
+    struct = Structure.from_file(poscar)
+    outdir = Path(outdir)
 
     # distance analysis
-    sigma = .05
-    npts = 500
-    xmin = .9
-    xmax = 2.
     if calcDistance:
-        
-        x, data = getDistances(struct, sigma, npts, xmin, xmax)
+        x, data = getDistances(struct, sigma, npts, xmin, xmax, outfile=outdir / "anaDistances.dat")
+        write_provenance(outdir / "anaDistances.dat", TOOL_ID, __file__, argv, [poscar])
 
         if plot:
+            fig = plt.figure()
             for bond, h in data.items():
-                print(x)
-                print("data after x")
-                print(data)
                 plt.plot(x, h, label=bond)
-            #print("data after x")    
             plt.xlabel(r"distance   /   $\AA$")
-            plt.ylabel("Histogram")
-            #plt.xlim(-100,100)
-           # plt.ylim(-100,100)
+            plt.ylabel("Histogram (Gaussian-broadened counts per $\\AA$)")
             plt.grid()
             plt.legend()
             plt.title("Histogram of distances")
-            plt.show()
+            save_figure(fig, outdir / "anaDistances", TOOL_ID, __file__, argv, [poscar])
+            if show:
+                plt.show()
 
     # angle analysis
-    amin = 80.
-    amax = 100.
-    cutoff = 3.0
-    centralAtom = "Au"
-    ligandAtom = "Au"
-    sigma = .5
-    npts = 200
     if calcAngle:
-        x, h = getAngles(struct, sigma, npts, amin, amax, cutoff, centralAtom, ligandAtom)
+        x, h = getAngles(struct, asigma, anpts, amin, amax, cutoff, centralAtom, ligandAtom,
+                         outfile=outdir / "anaAngles.dat")
+        write_provenance(outdir / "anaAngles.dat", TOOL_ID, __file__, argv, [poscar])
 
         if plot:
+            fig = plt.figure()
             plt.plot(x, h, "k-")
             plt.xlabel("Angle   /   degree")
-            plt.ylabel("Histogram")
+            plt.ylabel("Histogram (Gaussian-broadened counts per degree)")
             plt.grid()
             plt.title("Histogram of angles %s-%s-%s" % (ligandAtom,
                                                         centralAtom, ligandAtom))
-            plt.show()
+            save_figure(fig, outdir / "anaAngles", TOOL_ID, __file__, argv, [poscar])
+            if show:
+                plt.show()
 
 
-def getAngles(struct, sigma, npts, amin, amax, cutoff, centralAtom, ligandAtom):
+def getAngles(struct, sigma, npts, amin, amax, cutoff, centralAtom, ligandAtom, outfile="anaAngles.dat"):
     """ compute all angles  """
 
     # info
@@ -90,7 +95,7 @@ def getAngles(struct, sigma, npts, amin, amax, cutoff, centralAtom, ligandAtom):
 
     # central sites
     central_sites = [site for site in struct
-                     if site.specie == mg.Element(centralAtom)]
+                     if site.specie == Element(centralAtom)]
 
     # x values for histogram
     aval = np.linspace(amin, amax, npts)
@@ -100,8 +105,9 @@ def getAngles(struct, sigma, npts, amin, amax, cutoff, centralAtom, ligandAtom):
 
     print("\nCoordinence")
     for csite in central_sites:
-        neighbors = [(site, d) for site, d in struct.get_neighbors(csite, cutoff)
-                     if site.specie == mg.Element(ligandAtom)]
+        # pymatgen returns Neighbor objects (older versions returned (site, distance) tuples)
+        neighbors = [(nb, nb.nn_distance) for nb in struct.get_neighbors(csite, cutoff)
+                     if nb.specie == Element(ligandAtom)]
         iat = struct.index(csite)
         print("%5s(%2d)  : %d" % (csite.specie.symbol, iat, len(neighbors)))
 
@@ -130,14 +136,14 @@ def getAngles(struct, sigma, npts, amin, amax, cutoff, centralAtom, ligandAtom):
     for a, h in zip(aval, data):
         line += "%12.4f %12.4f\n" % (a, h)
 
-    print("\n=> Print file anaAngles.dat\n")
-    open("anaAngles.dat", "w").write(line)
-    
+    print("\n=> Print file %s\n" % outfile)
+    with open(outfile, "w") as f:
+        f.write(line)
 
     return aval, data
 
-print('stop')
-def getDistances(struct, sigma, npts, xmin, xmax):
+
+def getDistances(struct, sigma, npts, xmin, xmax, outfile="anaDistances.dat"):
     """ compute all distances """
 
     # system composition
@@ -170,22 +176,16 @@ def getDistances(struct, sigma, npts, xmin, xmax):
 
     # compute all distances
     Natoms = len(struct)
-    print("Length of struct")
-    print(Natoms)
-    
+
     for iat in range(Natoms):
         for jat in range(iat + 1, Natoms):
-            
-            print("in loop")
-                #print(Natoms)
 
             # compute the cartesian coordinate and the distance
             distance = struct.get_distance(iat, jat)
 
             # xmax act as a cutoff
-            if distance <= xmax:
+            if distance > xmax:
                 continue
-            print("continued")
             # select the relevant bond
             if struct[iat].specie.symbol > struct[jat].specie.symbol:
                 selectedBond = struct[iat].specie.symbol + "-" + struct[jat].specie.symbol
@@ -209,20 +209,39 @@ def getDistances(struct, sigma, npts, xmin, xmax):
             line += " %10.4f" % data[key][i]
         line += "\n"
 
-    print("\n=> Print file anaDistances.dat\n")
-    open("anaDistances.dat", "w").write(line)
-
-    
-    print("in distances function")
-    print (data)
-    print(xval)
+    print("\n=> Print file %s\n" % outfile)
+    with open(outfile, "w") as f:
+        f.write(line)
 
     return xval, data
 
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("poscar", nargs="?", default="CONTCAR.txt",
+                   help="POSCAR/CONTCAR or any file pymatgen reads (default CONTCAR.txt, as in the original)")
+    p.add_argument("--sigma", type=float, default=.05, help="Gaussian width for distances, Angstrom (default 0.05)")
+    p.add_argument("--npts", type=int, default=500)
+    p.add_argument("--xmin", type=float, default=.9, help="Angstrom (default 0.9)")
+    p.add_argument("--xmax", type=float, default=2., help="distance cutoff and upper plot limit, Angstrom (default 2.0)")
+    p.add_argument("--angles", action="store_true", help="also compute the bond-angle histogram")
+    p.add_argument("--no-distances", action="store_true", help="skip the bond-length histogram")
+    p.add_argument("--central", default="Au", help="central atom for angles (default Au)")
+    p.add_argument("--ligand", default="Au", help="ligand atom for angles (default Au)")
+    p.add_argument("--cutoff", type=float, default=3.0, help="neighbour cutoff for angles, Angstrom (default 3.0)")
+    p.add_argument("--amin", type=float, default=80.)
+    p.add_argument("--amax", type=float, default=100.)
+    p.add_argument("--asigma", type=float, default=.5, help="Gaussian width for angles, degrees (default 0.5)")
+    p.add_argument("--anpts", type=int, default=200)
+    p.add_argument("--outdir", default=".", help="where to write the .dat files and figures")
+    add_plot_arguments(p)
+    a = p.parse_args(argv)
+    anaStruct(a.poscar, calcDistance=not a.no_distances, calcAngle=a.angles, plot=not a.no_plot,
+              sigma=a.sigma, npts=a.npts, xmin=a.xmin, xmax=a.xmax, amin=a.amin, amax=a.amax,
+              cutoff=a.cutoff, centralAtom=a.central, ligandAtom=a.ligand, asigma=a.asigma, anpts=a.anpts,
+              outdir=a.outdir, show=a.show, argv=argv)
+    return 0
+
+
 if __name__ == "__main__":
-    # poscar name
-    if len(sys.argv) == 2:
-        poscar = sys.argv[1]
-    else:
-        poscar = "CONTCAR.txt"
-    anaStruct(poscar, calcAngle=False, plot=True)
+    raise SystemExit(main())
