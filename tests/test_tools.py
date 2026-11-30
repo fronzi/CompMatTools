@@ -39,7 +39,7 @@ LANGUAGE_OF_SUFFIX = {".py": "python", ".sh": "bash", ".ipynb": "notebook"}
 REQUIRED_KEYS = {
     "id", "path", "language", "codes", "category", "purpose", "inputs", "outputs", "dependencies",
     "usage", "cli", "edit_before_use", "status", "status_detail", "known_issues",
-    "version_constraints", "import_safe", "json_output", "changes", "wrappers",
+    "version_constraints", "import_safe", "json_output", "changes", "wrappers", "validation",
 }
 # Known syntax errors (tool id -> line). If one of these starts to parse, the script was
 # fixed: update its status in catalog.json and remove it from here.
@@ -137,6 +137,20 @@ def test_tools_md_is_generated_from_catalogue():
     assert (ROOT / "TOOLS.md").read_text(encoding="utf-8") == render_markdown(CATALOG), (
         "TOOLS.md is stale: run `python -m compmattools markdown > TOOLS.md`"
     )
+
+
+def test_validated_tools_name_existing_tests():
+    for t in TOOLS:
+        if t["status"] != "validated":
+            assert t["validation"] is None, t["id"]
+            continue
+        v = t["validation"]
+        assert v["kind"].startswith(("validation", "calibration")) and v["tests"], t["id"]
+        for ref in v["tests"]:
+            path, _, name = ref.partition("::")
+            assert (ROOT / path).is_file(), ref
+            if name:
+                assert f"def {name}(" in (ROOT / path).read_text(), ref
 
 
 def test_package_locates_every_script():

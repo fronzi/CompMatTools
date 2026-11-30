@@ -153,6 +153,10 @@ def render_markdown(catalog: dict | None = None) -> str:
             lines.append("- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)")
         if t.get("wrappers"):
             lines.append("- **Old paths kept as wrappers:** " + ", ".join(f"`{w}`" for w in t["wrappers"]))
+        if t.get("validation"):
+            v = t["validation"]
+            lines.append(f"- **Validation ({v['kind']}):** {v['checks']} Not covered: {v['not_covered']} "
+                         f"Tests: {', '.join('`' + x + '`' for x in v['tests'])}")
         if t["known_issues"]:
             lines.append("- **Known issues:**")
             lines += [f"  - {i}" for i in t["known_issues"]]

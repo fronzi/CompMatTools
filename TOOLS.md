@@ -18,8 +18,8 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | Tool | Script | Codes | Status | Purpose |
 |---|---|---|---|---|
 | [`omp_parallelism`](#omp-parallelism) | `HPCbenchmarking/omp_parallelism.py` | VASP | ok | Bar chart of SCF time for 4, 8 and 16 OpenMP threads, with the times normalised to a 1-OMP reference annotated on the bars. |
-| [`speedup_efficiency_single_node`](#speedup-efficiency-single-node) | `HPCbenchmarking/speedup_efficiency_single_node.py` | VASP | ok | Speed-up S(N) = T(1)/T(N) and parallel efficiency S(N)/N x 100 versus number of CPUs on one node, plus SCF time versus CPUs. |
-| [`speedup_efficiency_multiple_nodes`](#speedup-efficiency-multiple-nodes) | `HPCbenchmarking/speedup_efficiency_multiple_nodes.py` | VASP | ok | Speed-up, efficiency and SCF time versus number of CPUs, one curve per node count (1, 2, 4 nodes). |
+| [`speedup_efficiency_single_node`](#speedup-efficiency-single-node) | `HPCbenchmarking/speedup_efficiency_single_node.py` | VASP | validated | Speed-up S(N) = T(1)/T(N) and parallel efficiency S(N)/N x 100 versus number of CPUs on one node, plus SCF time versus CPUs. |
+| [`speedup_efficiency_multiple_nodes`](#speedup-efficiency-multiple-nodes) | `HPCbenchmarking/speedup_efficiency_multiple_nodes.py` | VASP | validated | Speed-up, efficiency and SCF time versus number of CPUs, one curve per node count (1, 2, 4 nodes). |
 | [`orca_ir_raman`](#orca-ir-raman) | `ORCA/IR_Raman_extract_plot.py` | ORCA | ok | Parse the IR SPECTRUM and RAMAN SPECTRUM blocks of an ORCA frequency output and plot both with Lorentzian broadening. |
 | [`orca_homo_lumo_cubes`](#orca-homo-lumo-cubes) | `ORCA/gen_homo_lumo_auto.sh` | ORCA | ok | Find the HOMO and LUMO indices from an ORCA output and drive orca_plot non-interactively to write cube files for both orbitals. |
 | [`g16_homo_lumo_gap`](#g16-homo-lumo-gap) | `gaussian16/g16_homo_lumo_gap.py` | Gaussian16 | ok | HOMO, LUMO and HOMO-LUMO gap (Ha and eV) from a Gaussian 16 log file, using the orbital energies after the last 'SCF Done'. |
@@ -28,16 +28,16 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | [`bandgap_collect`](#bandgap-collect) | `VASPtools/BandGap_collect_save.py` | VASP | ok | Walk the working directory recursively, read every vasprun.xml, and collect the band gap and whether it is direct. |
 | [`bandstructure_overlay`](#bandstructure-overlay) | `VASPtools/BandStructuresPlotOverlap.py` | VASP | ok | Overlay line-mode band structures from several VASP runs (e.g. |
 | [`c3v_defects`](#c3v-defects) | `VASPtools/C3vDefects.py` | VASP | ok | Substitute or remove atoms around the atom closest to the centre of a diamond supercell, to build C3v-type defects such as NV: the centre, its first neighbour, its other neighbours, and the carbon neighbours of the first neighbour each get a symbol or 'V' (vacancy). |
-| [`charge_count`](#charge-count) | `VASPtools/ChargeCount.py` | VASP | ok | Electrons below and above an interface plane in a CHGCAR (e.g. |
-| [`charge_transfer`](#charge-transfer) | `VASPtools/ChargeTransfer.py` | VASP | ok | Charge transfer across a metal/MoS2-type interface, for a series of systems, from the CHGCARs of the combined system and of the two isolated fragments in the same cell. |
+| [`charge_count`](#charge-count) | `VASPtools/ChargeCount.py` | VASP | validated | Electrons below and above an interface plane in a CHGCAR (e.g. |
+| [`charge_transfer`](#charge-transfer) | `VASPtools/ChargeTransfer.py` | VASP | validated | Charge transfer across a metal/MoS2-type interface, for a series of systems, from the CHGCARs of the combined system and of the two isolated fragments in the same cell. |
 | [`chem_group_count`](#chem-group-count) | `VASPtools/ChemGroupCount.py` | VASP | ok | Count CH, CH2, CH3, CH4, hydroxyl and water groups in a structure from O-H and C-H neighbour cutoffs (minimum image over the 27 neighbouring cells), and list isolated atoms. |
-| [`diffusion_green_kubo`](#diffusion-green-kubo) | `VASPtools/DiffusionCoeff.py` | VASP | ok | Self-diffusion coefficient from a velocity autocorrelation function by the Green-Kubo relation D = (1/3) * integral of VACF dt (trapezoid rule), for every VACF* file in the working directory. |
-| [`elastic_properties`](#elastic-properties) | `VASPtools/ElasticProperties.py` | VASP | ok | Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kBar, divided by 10 to GPa) and compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio. |
+| [`diffusion_green_kubo`](#diffusion-green-kubo) | `VASPtools/DiffusionCoeff.py` | VASP | validated | Self-diffusion coefficient from a velocity autocorrelation function by the Green-Kubo relation D = (1/3) * integral of VACF dt (trapezoid rule), for every VACF* file in the working directory. |
+| [`elastic_properties`](#elastic-properties) | `VASPtools/ElasticProperties.py` | VASP | validated | Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kBar, divided by 10 to GPa) and compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio. |
 | [`elastic_tensor_ml`](#elastic-tensor-ml) | `VASPtools/ElasticTensorML.py` | MaterialsProject | ok | Random-forest regression of the bulk modulus K_VRH on matminer's elastic-tensor dataset (load_elastic_tensor), with magpie composition, oxidation-state and density features; prints train/test R^2 and RMSE and plots residuals. |
 | [`generate_bilayers`](#generate-bilayers) | `VASPtools/GenerateBilayers.py` | VASP | ok | Find commensurate supercells of two 2D layers with pymatgen's ZSLGenerator (Zur-McGill), or near-commensurate ones by a fallback search, pick one by strain and area, write the matched supercells and optionally a stacked bilayer, and log every candidate to CSV. |
 | [`generate_structure_grid`](#generate-structure-grid) | `VASPtools/GenerateStructure.py` | VASP | ok | Two-atom orthorhombic cells (sites at 0 and 1/2,1/2,1/2) for every pair of the given elements and every combination of a, b, c; groups equivalent structures with StructureMatcher and prints their space groups; writes each structure (or one per group with --unique) as a POSCAR. |
 | [`mp_structures_ml`](#mp-structures-ml) | `VASPtools/GenerateStructuresMLAnalysis.py` | MaterialsProject | ok | Fetch every Materials Project entry in a chemical system (default Si-Li-C-O) and write each structure as poscar_<i>.vasp; optionally a table of Materials Project id, formula, space group, lattice constants and crystal system. |
-| [`huang_rhys`](#huang-rhys) | `VASPtools/Huang-Rhys.py` | VASP, QuantumESPRESSO | ok | Huang-Rhys factor S and effective phonon energy for an optical transition: energy method (four single-point energies), displacement method (Delta Q between relaxed ground and excited states) and mode-resolved method (projection on phonon eigenvectors). |
+| [`huang_rhys`](#huang-rhys) | `VASPtools/Huang-Rhys.py` | VASP, QuantumESPRESSO | validated | Huang-Rhys factor S and effective phonon energy for an optical transition: energy method (four single-point energies), displacement method (Delta Q between relaxed ground and excited states) and mode-resolved method (projection on phonon eigenvectors). |
 | [`umap_projection`](#umap-projection) | `VASPtools/UMAP.py` | - | ok | Standardise the first N feature columns of a CSV dataset and plot a 2D UMAP embedding coloured by a discrete class column. |
 | [`variables_correlations`](#variables-correlations) | `VASPtools/VariablesCorrelations.py` | MaterialsProject | ok | For a materials dataset: histogram of bulk modulus, bulk modulus against element 'fractions', random-forest feature importance of those fractions with its test-set MSE and R2, and bulk modulus by space group. |
 | [`extract_defect_wfc`](#extract-defect-wfc) | `VASPtools/extract_defect_wfc.py` | VASP, VASPKIT | ok | Identify in-gap defect bands for both spin channels from EIGENVAL (between the bulk-like VBM and CBM, found from occupations and exchange splitting) and drive VASPKIT task 511 to export their real-space pseudo-wavefunctions. |
@@ -52,8 +52,8 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | [`plot_defect_levels`](#plot-defect-levels) | `VASPtools/plot_defect_levels.py` | VASP | ok | Kohn-Sham eigenvalues per spin channel at k-point 1, referenced to an automatically detected bulk-like VBM, with occupation-aware styling to show in-gap defect states. |
 | [`plot_energy_levels`](#plot-energy-levels) | `VASPtools/plot_energy_levels.py` | VASP | ok | Kohn-Sham eigenvalues per spin channel from EIGENVAL, referenced to a Fermi energy, with the value annotated on each level. |
 | [`plot_pdos_template`](#plot-pdos-template) | `VASPtools/plot_pdos_template.py` | VASP | ok | Publication pDOS for one or several systems: built-in vasprun.xml/DOSCAR parser, user-defined element/orbital groups, spin-mirrored panels, magnification shown in the legend, antiferromagnetic sublattices from OUTCAR moments, and band centre over an explicit, always-reported energy window. |
-| [`bond_angle_histograms`](#bond-angle-histograms) | `VASPtools/radial_distr_funct.py` | VASP | ok | Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR. |
-| [`electronic_gap`](#electronic-gap) | `multicode/electronic_gap.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | ok | Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported output, per spin and overall, with the smallest direct gap on the sampled k-points. |
+| [`bond_angle_histograms`](#bond-angle-histograms) | `VASPtools/radial_distr_funct.py` | VASP | validated | Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR. |
+| [`electronic_gap`](#electronic-gap) | `multicode/electronic_gap.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | validated | Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported output, per spin and overall, with the smallest direct gap on the sampled k-points. |
 | [`dos_plot`](#dos-plot) | `multicode/dos_plot.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | ok | Density of states for any supported code: total DOS from the eigenvalues (Gaussian broadening, k-point weights), with projected DOS where the code writes it (VASP vasprun.xml, QE projwfc.x files, SIESTA .PDOS). |
 | [`band_structure`](#band-structure) | `multicode/band_structure.py` | VASP, QuantumESPRESSO, SIESTA | ok | Band structure along a k-path for VASP, QE or SIESTA, with the gap shaded, VBM/CBM marked and the gap value and type (direct/indirect) printed; optional DOS side panel from any eigenvalue file on the same reference. |
 | [`energy_levels`](#energy-levels) | `multicode/energy_levels.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | ok | Kohn-Sham / molecular-orbital level diagram near the gap at one k-point, per spin, for any supported code: thick bars occupied, thin bars empty, degenerate levels side by side (xN), energies relative to the HOMO, E_F or a given value. |
@@ -80,7 +80,7 @@ Bar chart of SCF time for 4, 8 and 16 OpenMP threads, with the times normalised 
 
 ## speedup_efficiency_single_node
 
-`HPCbenchmarking/speedup_efficiency_single_node.py` · python · hpc-benchmarking · status: **ok**
+`HPCbenchmarking/speedup_efficiency_single_node.py` · python · hpc-benchmarking · status: **validated**
 
 Speed-up S(N) = T(1)/T(N) and parallel efficiency S(N)/N x 100 versus number of CPUs on one node, plus SCF time versus CPUs.
 
@@ -91,6 +91,7 @@ Speed-up S(N) = T(1)/T(N) and parallel efficiency S(N)/N x 100 versus number of 
 - **External programs:** -
 - **Status detail:** Runs on the shipped example CSV; the numbers match the original definitions S = T(1)/T(N), E = S/N x 100.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Speed-up and efficiency of synthetic Amdahl timings with p = 0.5, 0.9, 0.99 reproduce 1/((1-p)+p/N) and its ratio to N exactly. Not covered: Definitions only; the shipped timings are not a known answer. Tests: `tests/test_benchmarks.py::test_speedup_matches_amdahl`
 - **Known issues:**
   - The folder README names the example CSV '222_111kp_CPU_scf.csv'; the file is SCF_222_111kp.csv.
 - **Changed from the original script:**
@@ -101,7 +102,7 @@ Speed-up S(N) = T(1)/T(N) and parallel efficiency S(N)/N x 100 versus number of 
 
 ## speedup_efficiency_multiple_nodes
 
-`HPCbenchmarking/speedup_efficiency_multiple_nodes.py` · python · hpc-benchmarking · status: **ok**
+`HPCbenchmarking/speedup_efficiency_multiple_nodes.py` · python · hpc-benchmarking · status: **validated**
 
 Speed-up, efficiency and SCF time versus number of CPUs, one curve per node count (1, 2, 4 nodes).
 
@@ -112,6 +113,7 @@ Speed-up, efficiency and SCF time versus number of CPUs, one curve per node coun
 - **External programs:** -
 - **Status detail:** Runs on the shipped example CSV with the original definitions.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** With a serial reference, speed-up and raw efficiency of Amdahl timings match the closed forms. Not covered: The default reference (largest time with 4 nodes) is not a serial run; see known issues. Tests: `tests/test_benchmarks.py::test_multi_node_definitions_on_amdahl`
 - **Known issues:**
   - The reference time is the largest SCF time among the 4-node rows (line 16), not a serial run, so 'speedup' is relative to that run.
   - Efficiency is renormalised to its maximum within each node group (line 48), so curves for different node counts are not on a common absolute scale.
@@ -274,7 +276,7 @@ Substitute or remove atoms around the atom closest to the centre of a diamond su
 
 ## charge_count
 
-`VASPtools/ChargeCount.py` · python · charge-analysis · status: **ok**
+`VASPtools/ChargeCount.py` · python · charge-analysis · status: **validated**
 
 Electrons below and above an interface plane in a CHGCAR (e.g. a metal/MoS2 slab). The plane is halfway in fractional z between the highest atom of the lower species and the lowest atom of the upper species. Electron counts are grid sums divided by the number of grid points.
 
@@ -285,6 +287,7 @@ Electrons below and above an interface plane in a CHGCAR (e.g. a metal/MoS2 slab
 - **External programs:** -
 - **Status detail:** Runs. Checked on an analytic case (uniform density of 10 electrons, plane at z = 0.3): 3 and 7 electrons.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Uniform density: electron count and plane partition match N and N z_p on the grid. Not covered: CHGCAR files written by pymatgen from the model density, not by VASP. Tests: `tests/test_benchmarks.py::test_charge_count_uniform_density`
 - **Known issues:**
   - Assumes the c axis along z with a and b in the xy plane.
   - No unwrapping: an atom wrapped across the cell boundary can move the interface plane.
@@ -296,7 +299,7 @@ Electrons below and above an interface plane in a CHGCAR (e.g. a metal/MoS2 slab
 
 ## charge_transfer
 
-`VASPtools/ChargeTransfer.py` · python · charge-analysis · status: **ok**
+`VASPtools/ChargeTransfer.py` · python · charge-analysis · status: **validated**
 
 Charge transfer across a metal/MoS2-type interface, for a series of systems, from the CHGCARs of the combined system and of the two isolated fragments in the same cell. Reports the plane-partitioned transfer dN_lower = N_below(AB) - N_below(A) - N_below(B) (and above), the original script's definition N_below(AB) - N_total(A), and a check of the electron count against NELECT.
 
@@ -307,6 +310,7 @@ Charge transfer across a metal/MoS2-type interface, for a series of systems, fro
 - **External programs:** -
 - **Status detail:** Rewritten in stage 2A from the documented purpose (the original stopped at an incomplete line). Checked on an analytic case (step densities): transfer of -2 / +2 electrons as constructed. Not yet checked on real CHGCARs.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Step densities with known transfer: dN = -2 / +2 electrons and conservation of the total. Not covered: Model densities; no real heterostructure. Tests: `tests/test_benchmarks.py::test_charge_transfer_step_densities`
 - **Known issues:**
   - A plane partition is not a Bader or Hirshfeld partition; tails of one fragment's density across the plane count for the other.
   - Assumes the c axis along z, the same grid in all three CHGCARs, and no atoms wrapped across the cell boundary.
@@ -336,7 +340,7 @@ Count CH, CH2, CH3, CH4, hydroxyl and water groups in a structure from O-H and C
 
 ## diffusion_green_kubo
 
-`VASPtools/DiffusionCoeff.py` · python · molecular-dynamics · status: **ok**
+`VASPtools/DiffusionCoeff.py` · python · molecular-dynamics · status: **validated**
 
 Self-diffusion coefficient from a velocity autocorrelation function by the Green-Kubo relation D = (1/3) * integral of VACF dt (trapezoid rule), for every VACF* file in the working directory.
 
@@ -347,6 +351,7 @@ Self-diffusion coefficient from a velocity autocorrelation function by the Green
 - **External programs:** -
 - **Status detail:** Runs. On a code-generated Ornstein-Uhlenbeck VACF, 3 C0 exp(-g t) with C0 = 1e4 m^2/s^2 and g = 1e13 1/s, it returns D = C0/g = 1e-5 cm^2/s.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Ornstein-Uhlenbeck process: D = kT/(m g) from the exact exponential VACF (relative error < 1e-5) and from a VACF estimated on a simulated trajectory (within 5%). Not covered: Unit conventions of real VACF files (m^2/s^2, fs) are assumed, not checked. Tests: `tests/test_benchmarks.py::test_green_kubo_exponential_vacf`, `tests/test_benchmarks.py::test_green_kubo_from_simulated_ou_velocities`
 - **Known issues:**
   - Unit assumption: the factor 1e4 converts m^2/s to cm^2/s, so the VACF column must be in m^2/s^2.
   - The integral runs to the last time lag in the file; there is no plateau detection or error estimate, so a noisy tail biases D.
@@ -359,7 +364,7 @@ Self-diffusion coefficient from a velocity autocorrelation function by the Green
 
 ## elastic_properties
 
-`VASPtools/ElasticProperties.py` · python · mechanical-properties · status: **ok**
+`VASPtools/ElasticProperties.py` · python · mechanical-properties · status: **validated**
 
 Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kBar, divided by 10 to GPa) and compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio. Optional directional Young's modulus, linear compressibility and shear maps.
 
@@ -370,6 +375,7 @@ Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kB
 - **External programs:** -
 - **Status detail:** moduli() validated by tests/test_elastic_moduli.py (closed forms). Directional maps checked on a cubic tensor (C11 = 240, C12 = 120, C44 = 90 GPa): E[100] = 160 GPa and E[111] = 227.4 GPa, the closed-form values. The OUTCAR reader was run only on analytic tensors in the OUTCAR block layout.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Voigt, Reuss and Hill moduli of isotropic and cubic tensors against closed forms; directional E[100], E[111] and the isotropic linear compressibility of a cubic crystal; component reordering from the OUTCAR labels. Not covered: Not checked on a real VASP OUTCAR; the reader was run on tensors written in the OUTCAR block layout. Tests: `tests/test_elastic_moduli.py`, `tests/test_benchmarks.py::test_directional_young_modulus_cubic`, `tests/test_benchmarks.py::test_outcar_component_order_is_read_from_the_file`
 - **Known issues:**
   - The last TOTAL ELASTIC MODULI block in the file is read; the script stops unless it finds the 'Direction' header and 6 labelled rows.
 - **Changed from the original script:**
@@ -464,7 +470,7 @@ Fetch every Materials Project entry in a chemical system (default Si-Li-C-O) and
 
 ## huang_rhys
 
-`VASPtools/Huang-Rhys.py` · python · defects · status: **ok**
+`VASPtools/Huang-Rhys.py` · python · defects · status: **validated**
 
 Huang-Rhys factor S and effective phonon energy for an optical transition: energy method (four single-point energies), displacement method (Delta Q between relaxed ground and excited states) and mode-resolved method (projection on phonon eigenvectors).
 
@@ -475,10 +481,12 @@ Huang-Rhys factor S and effective phonon energy for an optical transition: energ
 - **External programs:** -
 - **Status detail:** Command-line interface; --help works.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Displaced harmonic oscillator (heteronuclear diatomic): S = w dQ^2/(2 hbar) from the displacement method, the energy method and the single-mode mode-resolved sum agree to 1e-10; hbar w_eff from equal curvatures is exact. Not covered: Formulas and unit conversions only. The VASP and QE parsers have not been run on real outputs; the phonon eigenvector convention of OUTCAR input is assumed (see known issues). The PL line shape is not computed by this tool. Tests: `tests/test_benchmarks.py::test_huang_rhys_displacement_equals_energy_method`, `tests/test_benchmarks.py::test_huang_rhys_mode_resolved_single_mode`, `tests/test_benchmarks.py::test_huang_rhys_omega_from_equal_curvature`
 - **Known issues:**
   - Run with no subcommand, or with 'demo', it computes on random synthetic structures (np.random, seed 42). Those numbers are illustrative only and must never be reported as results.
   - The demo docstring says 215 atoms; the code uses N = 64.
   - The header calls the file auto-generated. No benchmark against a system with a known answer is in this repository: validate before production use.
+  - To check on a real OUTCAR: read_phonons collects every 'f = ... THz' block in the file. If the OUTCAR prints both the dynamical-matrix eigenvectors and the eigenvectors 'after division by SQRT(mass)', modes would be read twice; and _mode_resolved_HR assumes Cartesian displacement patterns (it mass-weights them). Which block VASP prints and in which convention was not verified here.
 - **Changed from the original script:**
   - --json writes ZPL_eV, S_abs_energy_method, S_em_energy_method, hbar_omega_eff_eV, delta_Q_amu05_A, S_displacement_method, S_mode_resolved_total and the mode arrays, with assumptions and provenance (vasp and qe subcommands; not the demo).
   - Figures (--plot) saved in the shared style as <out>_cc and <out>_spectral (.pdf/.png, caveats); the original only showed them. Configuration-coordinate diagram: the emission arrow now goes from the excited-state minimum down by E_em onto the ground-state surface (it ended at the height E_em, which is not an energy on that diagram); ZPL, E_abs, E_em and the relaxation energy are labelled without overlapping the curves. Spectral function: partial S_k sticks on their own axis (they are dimensionless; the density is in 1/eV).
@@ -760,7 +768,7 @@ Publication pDOS for one or several systems: built-in vasprun.xml/DOSCAR parser,
 
 ## bond_angle_histograms
 
-`VASPtools/radial_distr_funct.py` · python · structure-analysis · status: **ok**
+`VASPtools/radial_distr_funct.py` · python · structure-analysis · status: **validated**
 
 Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR.
 
@@ -770,6 +778,7 @@ Gaussian-broadened histograms of interatomic distances per element pair (bond-le
 - **Python packages:** numpy, scipy, matplotlib, pymatgen
 - **External programs:** -
 - **Status detail:** Runs. Checked on cubic diamond (3x3x3, a = 3.567 A): the first-shell C-C histogram integrates to 432 pairs (216 x 4 / 2) and the C-C-C angle peaks at 109.45 degrees.
+- **Validation (validation (nothing fitted)):** Simple cubic and diamond: first-shell pair counts N z / 2 and peak positions at the nearest-neighbour distance; diamond C-C-C angle arccos(-1/3) with 6 angles per atom. Not covered: Perfect crystals only. Tests: `tests/test_benchmarks.py::test_bond_histogram_first_shell`, `tests/test_benchmarks.py::test_bond_angle_tetrahedral`
 - **Known issues:**
   - Distances use the minimum-image convention, so pairs beyond half the cell length are missed in small cells.
   - The histogram is a sum of normalised Gaussians (counts per Angstrom); it is not divided by the shell volume or density, so it is not g(r).
@@ -784,7 +793,7 @@ Gaussian-broadened histograms of interatomic distances per element pair (bond-le
 
 ## electronic_gap
 
-`multicode/electronic_gap.py` · python · electronic-structure · status: **ok**
+`multicode/electronic_gap.py` · python · electronic-structure · status: **validated**
 
 Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported output, per spin and overall, with the smallest direct gap on the sampled k-points. One call can mix files from different codes.
 
@@ -795,6 +804,7 @@ Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported 
 - **External programs:** -
 - **Status detail:** Run on real files shipped with ASE: VASP vasprun_dfpt.xml (5.4988 eV, the value pymatgen's own get_band_gap gives), VASP OUTCAR_example_1, SIESTA siesta.EIG. The QE, ORCA and Gaussian readers have not been run on real outputs here.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Band edges and direct/indirect gaps of an analytic two-band model; on ASE's real VASP test file the gap equals pymatgen's independent get_band_gap. Not covered: VASP and SIESTA readers run on real files; QE, ORCA and Gaussian readers not yet (no licensed fixtures here). Tests: `tests/test_benchmarks.py::test_band_gap_from_two_band_model`, `tests/test_benchmarks.py::test_electronic_gap_cli_json`, `tests/test_io.py`
 - **Known issues:**
   - QE pw.x output prints no occupations by default: occupied = E <= E_F, which is ambiguous for metals and for 'highest occupied level' runs with empty bands at E_F.
   - Gap on the k-points in the file only.

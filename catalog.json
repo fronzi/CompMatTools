@@ -19,7 +19,8 @@
       "json_output": "true if the tool accepts --json FILE and writes a machine-readable summary plus FILE.provenance.json (see compmattools/provenance.py).",
       "changes": "Behaviour changes made in stage 2 relative to the original script, with the reason. Empty if only the interface changed.",
       "wrappers": "Older file paths kept for backwards compatibility that call this tool.",
-      "import_safe": "Python tools: true if loading the file runs only definitions, so it can be imported (compmattools.load_tool). null for shell scripts and notebooks, where it does not apply."
+      "import_safe": "Python tools: true if loading the file runs only definitions, so it can be imported (compmattools.load_tool). null for shell scripts and notebooks, where it does not apply.",
+      "validation": "For status 'validated': the tests that compare the tool with a known answer, whether this is a validation (nothing fitted) or a calibration, and its scope (what is not covered). null otherwise."
     },
     "removed": {
       "generate_bilayer_notebook": "VASPtools/generate_bilayer.ipynb: scratch notebook with one import cell, superseded by generate_bilayers; removed in December 2026 (in git history)."
@@ -52,7 +53,8 @@
         "The dashed reference line is drawn at the reference time (where the normalised time is 1); it was at 1 s.",
         "Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "speedup_efficiency_single_node",
@@ -67,7 +69,7 @@
       "usage": "python HPCbenchmarking/speedup_efficiency_single_node.py HPCbenchmarking/SCF_222_111kp.csv --json speedup.json",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "Runs on the shipped example CSV; the numbers match the original definitions S = T(1)/T(N), E = S/N x 100.",
       "known_issues": ["The folder README names the example CSV '222_111kp_CPU_scf.csv'; the file is SCF_222_111kp.csv."],
       "version_constraints": {},
@@ -79,7 +81,8 @@
         "The efficiency axis is labelled 'Efficiency (%)' (it was 'Normalized Efficiency (%)' but is not normalised in this script).",
         "Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_speedup_matches_amdahl"], "checks": "Speed-up and efficiency of synthetic Amdahl timings with p = 0.5, 0.9, 0.99 reproduce 1/((1-p)+p/N) and its ratio to N exactly.", "not_covered": "Definitions only; the shipped timings are not a known answer."}
     },
     {
       "id": "speedup_efficiency_multiple_nodes",
@@ -94,7 +97,7 @@
       "usage": "python HPCbenchmarking/speedup_efficiency_multiple_nodes.py HPCbenchmarking/SCF_222_222kp.csv --ref-nodes 4 --json speedup_nodes.json",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "Runs on the shipped example CSV with the original definitions.",
       "known_issues": [
         "The reference time is the largest SCF time among the 4-node rows (line 16), not a serial run, so 'speedup' is relative to that run.",
@@ -109,7 +112,8 @@
         "Legends moved outside the axes; in the original they covered data points.",
         "Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_multi_node_definitions_on_amdahl"], "checks": "With a serial reference, speed-up and raw efficiency of Amdahl timings match the closed forms.", "not_covered": "The default reference (largest time with 4 nodes) is not a serial run; see known issues."}
     },
     {
       "id": "orca_ir_raman",
@@ -131,7 +135,8 @@
       "import_safe": true,
       "json_output": true,
       "changes": ["Plotting delegated to multicode/vibrational_spectrum.py (shared style, labelled peaks, --json); the intensity column is chosen from the table header ('Int' in km/mol when ORCA prints it, otherwise 'T**2'). The original always took the third column and labelled it km/mol; in recent ORCA versions that column may be 'eps' rather than the intensity (stated from memory, not checked: confirm on a real output). Default output <file stem>_spectra.pdf/.png (the original only showed the figure without --out)."],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "orca_homo_lumo_cubes",
@@ -153,7 +158,8 @@
       "import_safe": null,
       "json_output": false,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "g16_homo_lumo_gap",
@@ -182,7 +188,8 @@
         "Eigenvalues are matched by their five decimals, so values that Gaussian prints run together (e.g. -10.12345-10.12340) are read correctly; the shell version passed them to bc as one string.",
         "The LUMO is the first virtual eigenvalue even when that line has fewer than five values; the shell version took field NF-4, which is then a label."
       ],
-      "wrappers": ["gaussian16/g16-get-band-gap.sh"]
+      "wrappers": ["gaussian16/g16-get-band-gap.sh"],
+      "validation": null
     },
     {
       "id": "vesta_render_wavefunctions",
@@ -204,7 +211,8 @@
       "import_safe": null,
       "json_output": false,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "poscar_layer_distances",
@@ -229,7 +237,8 @@
       "import_safe": true,
       "json_output": false,
       "changes": ["File name and tolerances are arguments."],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "bandgap_collect",
@@ -257,7 +266,8 @@
         "Root directory and output file are arguments.",
         "Directories are visited in sorted order, so the CSV row order is reproducible."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "bandstructure_overlay",
@@ -288,7 +298,8 @@
         "Saves PDF as well as PNG; --show opens a window; --no-plot prints the numbers only.",
         "Drawn by compmattools.plotting: one colour and dash pattern per run, legend with each run's gap on the path. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "c3v_defects",
@@ -320,7 +331,8 @@
         "Cutoff is an option (default 1.6 A, as before).",
         "New check: stops if the same site is marked as a vacancy twice; before, the second deletion removed an unrelated atom."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "charge_count",
@@ -335,7 +347,7 @@
       "usage": "python VASPtools/ChargeCount.py CHGCAR --poscar POSCAR --lower Au --upper S --json charge.json",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "Runs. Checked on an analytic case (uniform density of 10 electrons, plane at z = 0.3): 3 and 7 electrons.",
       "known_issues": [
         "Assumes the c axis along z with a and b in the xy plane.",
@@ -350,7 +362,8 @@
         "Reports electrons (grid sum / N_grid). The original printed the raw grid sum as 'Total charge'; the raw sums are still printed and saved, labelled as such.",
         "Species and file names are options (defaults as before)."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_charge_count_uniform_density"], "checks": "Uniform density: electron count and plane partition match N and N z_p on the grid.", "not_covered": "CHGCAR files written by pymatgen from the model density, not by VASP."}
     },
     {
       "id": "charge_transfer",
@@ -365,7 +378,7 @@
       "usage": "python VASPtools/ChargeTransfer.py --metals Au Ni Cu Ag Pd Al --json transfer.json",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "Rewritten in stage 2A from the documented purpose (the original stopped at an incomplete line). Checked on an analytic case (step densities): transfer of -2 / +2 electrons as constructed. Not yet checked on real CHGCARs.",
       "known_issues": [
         "A plane partition is not a Bader or Hirshfeld partition; tails of one fragment's density across the plane count for the other.",
@@ -382,7 +395,8 @@
         "NELECT is read from the 'NELECT =' line of OUTCAR instead of pymatgen's Outcar parser, and compared with the integrated charge.",
         "The interface uses fractional z (the original used Cartesian z divided by c_zz, the same thing when c is along z)."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_charge_transfer_step_densities"], "checks": "Step densities with known transfer: dN = -2 / +2 electrons and conservation of the total.", "not_covered": "Model densities; no real heterostructure."}
     },
     {
       "id": "chem_group_count",
@@ -407,7 +421,8 @@
       "import_safe": true,
       "json_output": false,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "diffusion_green_kubo",
@@ -422,7 +437,7 @@
       "usage": "python VASPtools/DiffusionCoeff.py VACF_DIR --json diffusion.json",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "Runs. On a code-generated Ornstein-Uhlenbeck VACF, 3 C0 exp(-g t) with C0 = 1e4 m^2/s^2 and g = 1e13 1/s, it returns D = C0/g = 1e-5 cm^2/s.",
       "known_issues": [
         "Unit assumption: the factor 1e4 converts m^2/s to cm^2/s, so the VACF column must be in m^2/s^2.",
@@ -438,7 +453,8 @@
         "Files with a NaN result and files with non-uniform time steps are reported (the original collected NaN files but never showed them).",
         "Files are processed in sorted order."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_green_kubo_exponential_vacf", "tests/test_benchmarks.py::test_green_kubo_from_simulated_ou_velocities"], "checks": "Ornstein-Uhlenbeck process: D = kT/(m g) from the exact exponential VACF (relative error < 1e-5) and from a VACF estimated on a simulated trajectory (within 5%).", "not_covered": "Unit conventions of real VACF files (m^2/s^2, fs) are assumed, not checked."}
     },
     {
       "id": "elastic_properties",
@@ -453,7 +469,7 @@
       "usage": "python VASPtools/ElasticProperties.py OUTCAR --json elastic.json",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "moduli() validated by tests/test_elastic_moduli.py (closed forms). Directional maps checked on a cubic tensor (C11 = 240, C12 = 120, C44 = 90 GPa): E[100] = 160 GPa and E[111] = 227.4 GPa, the closed-form values. The OUTCAR reader was run only on analytic tensors in the OUTCAR block layout.",
       "known_issues": ["The last TOTAL ELASTIC MODULI block in the file is read; the script stops unless it finds the 'Direction' header and 6 labelled rows."],
       "version_constraints": {},
@@ -468,7 +484,8 @@
         "The tensor is reordered to Voigt order (xx, yy, zz, yz, xz, xy) from the component labels printed in the OUTCAR ('Direction' line and row labels), so the directional maps index the compliance correctly whatever order the file uses. Cij.csv is written in Voigt order with row and column labels. K and G do not depend on this order.",
         "Directional maps redrawn: theta in [0, pi] and phi in [0, 2pi] with correct tick labels (the original plotted 0-2pi on both axes but labelled the 0-6 extent with 7 labels), colour bars with units (GPa, 1/TPa), labelled contours, shear modulus for chi = 0, pi/4, pi/2, 3pi/4. Saved as YoungsModulus, LinearCompress and ShearModulus .pdf/.png with caveats (were .eps, and the shear figure was never saved). Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_elastic_moduli.py", "tests/test_benchmarks.py::test_directional_young_modulus_cubic", "tests/test_benchmarks.py::test_outcar_component_order_is_read_from_the_file"], "checks": "Voigt, Reuss and Hill moduli of isotropic and cubic tensors against closed forms; directional E[100], E[111] and the isotropic linear compressibility of a cubic crystal; component reordering from the OUTCAR labels.", "not_covered": "Not checked on a real VASP OUTCAR; the reader was run on tensors written in the OUTCAR block layout."}
     },
     {
       "id": "elastic_tensor_ml",
@@ -496,7 +513,8 @@
         "Split size, seed and number of trees are arguments; unused imports removed.",
         "Residual histogram in the shared style with the test RMSE in the legend and caveats. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "generate_bilayers",
@@ -522,7 +540,8 @@
         "A missing ZSLGenerator is reported when the tool runs instead of calling sys.exit at import.",
         "The CSV file name is read when the CSV is written, so --csv takes effect."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "generate_structure_grid",
@@ -549,7 +568,8 @@
         "'/' in space-group symbols (e.g. I4/mmm) is replaced by '_' in file names; it was read as a directory.",
         "Elements, lattice constants and output directory are arguments; --unique writes one structure per group."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "mp_structures_ml",
@@ -579,7 +599,8 @@
         "The unreachable code after sys.exit(-1) (draft phase-diagram and descriptor code with undefined names) was removed; it is in the git history up to commit d4eda9d.",
         "The table built in the original but never saved can be written with --table."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "huang_rhys",
@@ -594,12 +615,13 @@
       "usage": "python VASPtools/Huang-Rhys.py vasp --gs-poscar gs/CONTCAR --es-poscar es/CONTCAR --gs-outcar gs/OUTCAR --es-outcar es/OUTCAR [--gs-sp-outcar gs_sp/OUTCAR --es-sp-outcar es_sp/OUTCAR] [--phonon-outcar phonons/OUTCAR] [--omega 0.065] [--plot] [--json hr.json]",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "Command-line interface; --help works.",
       "known_issues": [
         "Run with no subcommand, or with 'demo', it computes on random synthetic structures (np.random, seed 42). Those numbers are illustrative only and must never be reported as results.",
         "The demo docstring says 215 atoms; the code uses N = 64.",
-        "The header calls the file auto-generated. No benchmark against a system with a known answer is in this repository: validate before production use."
+        "The header calls the file auto-generated. No benchmark against a system with a known answer is in this repository: validate before production use.",
+        "To check on a real OUTCAR: read_phonons collects every 'f = ... THz' block in the file. If the OUTCAR prints both the dynamical-matrix eigenvectors and the eigenvectors 'after division by SQRT(mass)', modes would be read twice; and _mode_resolved_HR assumes Cartesian displacement patterns (it mass-weights them). Which block VASP prints and in which convention was not verified here."
       ],
       "version_constraints": {},
       "import_safe": true,
@@ -608,7 +630,8 @@
         "--json writes ZPL_eV, S_abs_energy_method, S_em_energy_method, hbar_omega_eff_eV, delta_Q_amu05_A, S_displacement_method, S_mode_resolved_total and the mode arrays, with assumptions and provenance (vasp and qe subcommands; not the demo).",
         "Figures (--plot) saved in the shared style as <out>_cc and <out>_spectral (.pdf/.png, caveats); the original only showed them. Configuration-coordinate diagram: the emission arrow now goes from the excited-state minimum down by E_em onto the ground-state surface (it ended at the height E_em, which is not an energy on that diagram); ZPL, E_abs, E_em and the relaxation energy are labelled without overlapping the curves. Spectral function: partial S_k sticks on their own axis (they are dimensionless; the density is in 1/eV)."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_huang_rhys_displacement_equals_energy_method", "tests/test_benchmarks.py::test_huang_rhys_mode_resolved_single_mode", "tests/test_benchmarks.py::test_huang_rhys_omega_from_equal_curvature"], "checks": "Displaced harmonic oscillator (heteronuclear diatomic): S = w dQ^2/(2 hbar) from the displacement method, the energy method and the single-mode mode-resolved sum agree to 1e-10; hbar w_eff from equal curvatures is exact.", "not_covered": "Formulas and unit conversions only. The VASP and QE parsers have not been run on real outputs; the phonon eigenvector convention of OUTCAR input is assumed (see known issues). The PL line shape is not computed by this tool."}
     },
     {
       "id": "umap_projection",
@@ -639,7 +662,8 @@
         "The figure is saved (PDF and PNG); the original only showed it.",
         "Scatter in the shared style, one colour per class with counts in the legend. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "variables_correlations",
@@ -671,7 +695,8 @@
         "Figures saved as PDF and PNG; the plots are no longer shown by default.",
         "Shared style (--style editorial|modern); figures sized for a journal column, caveats with the fraction definition and the forest metrics."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "extract_defect_wfc",
@@ -696,7 +721,8 @@
       "import_safe": true,
       "json_output": false,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "freysoldt_nv",
@@ -727,7 +753,8 @@
         "Figure saved as PDF and PNG (was PNG only).",
         "The doped correction plot is drawn under the shared style and saved with caveats (--style editorial|modern)."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "bilayer_info",
@@ -752,7 +779,8 @@
       "import_safe": true,
       "json_output": false,
       "changes": ["File name and wrap threshold are arguments."],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "level_scheme_template",
@@ -779,7 +807,8 @@
       "import_safe": true,
       "json_output": false,
       "changes": ["--spec reads the figure description from JSON, so no source edit is needed; --out sets the file name."],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "phonopy_thermal_compare",
@@ -810,7 +839,8 @@
         "A missing or unreadable file is reported in the JSON summary, as well as printed.",
         "2x2 panel in the shared style with panel labels (a)-(d) and one dash pattern per phase. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "pdos_states_overlap",
@@ -842,7 +872,8 @@
         "Works with pymatgen plotters that return either pyplot or an Axes.",
         "Per-atom pDOS figures drawn by compmattools.plotting in the shared style (--style editorial|modern), PDF and PNG with caveats; files without projected DOS are reported."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "pdos_element",
@@ -869,7 +900,8 @@
         "Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window.",
         "Drawn by compmattools.plotting from the vasprun.xml densities with an extra Gaussian smearing (--sigma, default 0.05 eV), replacing pymatgen's DosPlotter; total DOS shaded, element projections as lines, spin down mirrored. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "pdos_collect_plot",
@@ -895,7 +927,8 @@
         "Energy window and root directory are arguments; the y-limit is 0-1.05 and the x label reads E - E_F (eV).",
         "Shared style; figures saved as PDF and PNG with caveats (were PNG only). Files without projected DOS are reported and skipped."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "plot_bandstructure",
@@ -922,7 +955,8 @@
         "Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window.",
         "Drawn by compmattools.plotting (no pymatgen BSPlotter): energies relative to the VBM when gapped (else E_F), gap shaded and labelled with its value and type, VBM/CBM marked. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "plot_defect_levels",
@@ -947,7 +981,8 @@
         "Command-line interface added (file names, k-point, band window, name, --style); the plot is the shared level diagram referenced to the detected bulk-like VBM. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.",
         "EIGENVAL files with several k-points are parsed (the blank line between k-point blocks is skipped); the original failed at the second k-point."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "plot_energy_levels",
@@ -978,7 +1013,8 @@
         "Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window.",
         "Drawn as a level diagram by compmattools.plotting (spin up and down side by side, thick bars occupied, degenerate levels side by side) at one k-point (--kpoint); the original scattered all k-points on band-number axes. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "plot_pdos_template",
@@ -1000,7 +1036,8 @@
       "import_safe": true,
       "json_output": false,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "bond_angle_histograms",
@@ -1015,7 +1052,7 @@
       "usage": "python VASPtools/radial_distr_funct.py CONTCAR --xmax 2.0 [--angles --central Au --ligand Au --cutoff 3.0]",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "Runs. Checked on cubic diamond (3x3x3, a = 3.567 A): the first-shell C-C histogram integrates to 432 pairs (216 x 4 / 2) and the C-C-C angle peaks at 109.45 degrees.",
       "known_issues": [
         "Distances use the minimum-image convention, so pairs beyond half the cell length are missed in small cells.",
@@ -1033,7 +1070,8 @@
         "Options for all parameters that were hard-coded (sigma, ranges, species, cutoff).",
         "Shared style; axes in Angstrom and degrees with the histogram units stated (pairs per Angstrom, angles per degree). Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file."
       ],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_bond_histogram_first_shell", "tests/test_benchmarks.py::test_bond_angle_tetrahedral"], "checks": "Simple cubic and diamond: first-shell pair counts N z / 2 and peak positions at the nearest-neighbour distance; diamond C-C-C angle arccos(-1/3) with 6 angles per atom.", "not_covered": "Perfect crystals only."}
     },
     {
       "id": "electronic_gap",
@@ -1048,7 +1086,7 @@
       "usage": "python multicode/electronic_gap.py vasprun.xml pw.out siesta.EIG mol.out mol.log --json gaps.json",
       "cli": "argparse",
       "edit_before_use": [],
-      "status": "ok",
+      "status": "validated",
       "status_detail": "Run on real files shipped with ASE: VASP vasprun_dfpt.xml (5.4988 eV, the value pymatgen's own get_band_gap gives), VASP OUTCAR_example_1, SIESTA siesta.EIG. The QE, ORCA and Gaussian readers have not been run on real outputs here.",
       "known_issues": [
         "QE pw.x output prints no occupations by default: occupied = E <= E_F, which is ambiguous for metals and for 'highest occupied level' runs with empty bands at E_F.",
@@ -1058,7 +1096,8 @@
       "import_safe": true,
       "json_output": true,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_band_gap_from_two_band_model", "tests/test_benchmarks.py::test_electronic_gap_cli_json", "tests/test_io.py"], "checks": "Band edges and direct/indirect gaps of an analytic two-band model; on ASE's real VASP test file the gap equals pymatgen's independent get_band_gap.", "not_covered": "VASP and SIESTA readers run on real files; QE, ORCA and Gaussian readers not yet (no licensed fixtures here)."}
     },
     {
       "id": "dos_plot",
@@ -1083,7 +1122,8 @@
       "import_safe": true,
       "json_output": true,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "band_structure",
@@ -1109,7 +1149,8 @@
       "import_safe": true,
       "json_output": true,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "energy_levels",
@@ -1134,7 +1175,8 @@
       "import_safe": true,
       "json_output": true,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     },
     {
       "id": "vibrational_spectrum",
@@ -1160,7 +1202,8 @@
       "import_safe": true,
       "json_output": true,
       "changes": [],
-      "wrappers": []
+      "wrappers": [],
+      "validation": null
     }
   ]
 }
