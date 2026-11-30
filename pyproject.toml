@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "compmattools"
+version = "0.1.0"
+description = "Research scripts for VASP, ORCA and Gaussian post-processing and HPC benchmarking, with a machine-readable catalogue."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Marco Fronzi" }]
+requires-python = ">=3.9"
+# The common set used by most scripts (see README). Not pinned: per-script upper bounds
+# that a script needs as written are recorded in catalog.json ("version_constraints").
+dependencies = [
+    "numpy",
+    "scipy",
+    "pandas",
+    "matplotlib",
+    "pymatgen",
+    "ase",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+ml = ["scikit-learn", "matminer", "mp-api", "seaborn", "umap-learn", "adjustText"]
+defects = ["doped"]
+test = ["pytest>=7"]
+
+[project.scripts]
+compmattools = "compmattools.cli:main"
+
+[project.urls]
+Repository = "https://github.com/fronzi/CompMatTools"
+
+[tool.hatch.build.targets.wheel]
+packages = ["compmattools"]
+
+# The scripts are standalone files, not modules. The wheel ships them, with the
+# catalogue, under compmattools/data/ so that compmattools.tool_path() finds them.
+[tool.hatch.build.targets.wheel.force-include]
+"catalog.json" = "compmattools/data/catalog.json"
+"TOOLS.md" = "compmattools/data/TOOLS.md"
+"VASPtools" = "compmattools/data/VASPtools"
+"ORCA" = "compmattools/data/ORCA"
+"gaussian16" = "compmattools/data/gaussian16"
+"HPCbenchmarking" = "compmattools/data/HPCbenchmarking"
+"scripts" = "compmattools/data/scripts"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
