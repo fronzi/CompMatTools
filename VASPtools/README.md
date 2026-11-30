@@ -7,6 +7,11 @@
 
 This repository contains Python scripts designed for analyzing and processing electronic structure data from computational materials science simulations using VASP outputs.
 
+Every script takes its files and settings as command-line arguments; run it with `--help`.
+None needs editing before use. The up-to-date description of each script (inputs,
+outputs, `--json` support, known issues and changes) is in [`../TOOLS.md`](../TOOLS.md),
+generated from `catalog.json`. The notes below are the original descriptions.
+
 
 ### 0. poscar-interlayer-distances.py
 This script is designed to analyze POSCAR files using the Atomic Simulation Environment (ASE) to determine and classify distances between atoms within the same z-layers of a crystal structure.
@@ -76,7 +81,7 @@ It groups these distances based on a specified tolerance, allowing for detailed 
 
 ### 13. BandStructuresPlotOverlap.py
 **Function:** Overlays band structures from several VASP calculations on one plot, aligning each to its valence-band maximum; handles spin-polarised and non-spin-polarised runs.
-**Input:** `vasprun.xml` from each calculation (the script is set up for a PBE and an HSE run in `PBE-prim/` and `HSE-prim/`; edit the paths).
+**Input:** `vasprun.xml` from each calculation (one directory per run, given on the command line, e.g. `PBE-prim HSE-prim CAM-prim`).
 **Output:** Combined band-structure figure.
 
 ### 14. plot_bs.py
@@ -135,7 +140,7 @@ It groups these distances based on a specified tolerance, allowing for detailed 
 **Output:** Interlayer distance and slab thickness to stdout.
 
 ### 25. ChargeTransfer.py
-**Function:** Integrates `CHGCAR` charge density along z for a metal/MoS₂ heterostructure series to estimate charge transfer between the layers (uses NELECT from `OUTCAR` for normalisation). Edit the `M` list and directory pattern for other systems.
+**Function:** Integrates `CHGCAR` charge density along z for a metal/MoS₂ heterostructure series to estimate charge transfer between the layers, and checks the electron count against NELECT from `OUTCAR`. Metals, directory pattern and file names are options (`--metals Au Ni ...`). Rewritten in December 2026; see `../TOOLS.md`.
 **Input:** `CHGCAR`, `CONTCAR`, `OUTCAR` in one directory per system.
 **Output:** Charge above and below the interface and the net charge transfer, printed per system.
 

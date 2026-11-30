@@ -22,13 +22,16 @@ outputs, dependencies, how to run it, and a status.
 
 | Status | Meaning |
 |---|---|
-| `ok` | Runs on standard input files in the working directory. |
-| `hardcoded_paths` | Paths or dataset names are fixed in the source. Edit the lines listed before use. |
-| `broken` | Cannot produce its output as written. The reason is given; it has not been fixed. |
+| `validated` | A test compares the tool with a known answer (none yet; see below). |
+| `ok` | Runs; files and settings are command-line arguments. |
+| `hardcoded_paths` | Paths or dataset names are fixed in the source (none left). |
+| `broken` | Cannot produce its output as written (none left). |
 
-Known issues found while writing the catalogue are listed per script, not
-fixed. Some scripts need older library versions; these are recorded as
-`version_constraints`.
+Each entry lists the tool's known issues and, under `changes`, every behaviour
+change made since the original script, with the reason. No tool is marked
+`validated` yet: `tests/test_elastic_moduli.py` checks the elastic-moduli
+formulas against closed forms, but most tools have only been run on analytic or
+code-generated inputs, not on reference calculations.
 
 ## Installation
 
@@ -41,16 +44,41 @@ adjustText), `[defects]` (doped), `[test]` (pytest). Some tools also need
 external programs (VASPKIT, `orca_plot`, VESTA, Phonopy output); see the
 catalogue.
 
-The install does not turn the scripts into modules. It ships them with the
-catalogue and adds a small command to find them:
+The install ships the scripts with the catalogue and adds a command to find
+and run them:
 
 ```bash
 compmattools list --code VASP --status ok
-compmattools show plot_pdos_template
-python "$(compmattools path plot_pdos_template)" scf_dir --group "O 2p=O:p"
+compmattools show elastic_properties
+compmattools run elastic_properties -- OUTCAR --json elastic.json
 ```
 
-You can also clone the repository and run the scripts directly.
+Every script also runs directly from a clone (`python VASPtools/ElasticProperties.py --help`)
+and loads as a module without running anything:
+
+```python
+import compmattools
+el = compmattools.load_tool("elastic_properties")
+el.moduli(C)          # C: 6x6 stiffness matrix in GPa -> dict of K, G, Poisson ratio
+```
+
+### Machine-readable output
+
+Tools that produce numbers accept `--json FILE`. The summary holds the results,
+with units in the key names (`K_VRH_GPa`, `D_cm2_s`, `gap_eV`), the input files,
+and the assumptions the numbers depend on. Every output (summary, CSV, figure)
+gets a `<output>.provenance.json` with the tool id, package version, git commit,
+arguments, SHA-256 of each input file and a UTC timestamp. `compmattools list --json`
+shows which tools support it (`json_output`).
+
+Figures are saved as PDF and PNG; `--no-plot` skips them and `--show` opens a window.
+
+### API keys
+
+`GenerateStructuresMLAnalysis.py` reads the Materials Project key from the
+environment variable `MP_API_KEY` only. Never put a key in a file or on the
+command line. `tests/test_secrets.py` fails on key-like strings, and
+`.pre-commit-config.yaml` offers an optional gitleaks hook.
 
 ## Use with Kohn Ensemble
 
@@ -71,10 +99,12 @@ pip install -e ".[test]"
 pytest
 ```
 
-The tests check that every working script parses, that its imports resolve,
-that command-line scripts answer `--help`, and that the catalogue matches the
-files. They run no calculation. A script whose dependency is missing, or whose
-recorded version constraint is not met, is skipped with the reason.
+The tests check that every script parses, that its imports resolve, that it
+answers `--help` and loads as a module, that the catalogue matches the files,
+that no key-like string is committed, the elastic-moduli formulas against closed
+forms, and the JSON/provenance output on the shipped benchmark CSV. They run no
+electronic-structure calculation. A script whose dependency is missing is skipped
+with the reason.
 
 When you change `catalog.json`, regenerate `TOOLS.md`:
 
