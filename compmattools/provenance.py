@@ -15,8 +15,10 @@ Scripts import this module with a fallback for a plain clone that was not instal
 
     try:
         from compmattools.provenance import add_json_argument, write_summary
-    except ImportError:  # running from a clone without `pip install`
+    except ImportError:  # running from a clone without `pip install`, or with an older install
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
+            del sys.modules[_m]
         from compmattools.provenance import add_json_argument, write_summary
 """
 
