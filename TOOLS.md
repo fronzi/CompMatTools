@@ -31,7 +31,7 @@ One implementation per analysis (`compmattools/tools/`), one entry script per co
 | Velocity autocorrelation from an MD trajectory | `vasp/vacf.py` | `qe/vacf.py` | `siesta/vacf.py` | `orca/vacf.py` | n/a |
 | Diffusion coefficient from the VACF (Green-Kubo) | `vasp/diffusion.py` | `qe/diffusion.py` | `siesta/diffusion.py` | `orca/diffusion.py` | n/a |
 | Huang-Rhys factors (energy, displacement and mode-resolved methods) | `vasp/huang_rhys.py` | `qe/huang_rhys.py` | `siesta/huang_rhys.py` | `orca/huang_rhys.py` | `gaussian/huang_rhys.py` |
-| Charge-transition level with the Freysoldt (FNV) correction | `vasp/freysoldt.py` | n/a | n/a | n/a | n/a |
+| Charge-transition level with the Freysoldt (FNV) correction | `vasp/freysoldt.py` | `qe/freysoldt.py` | `siesta/freysoldt.py` | n/a | n/a |
 | Orbital / band wavefunctions as volumetric files (inputs for the code's post-processor) | `vasp/orbitals.py` | `qe/orbitals.py` | `siesta/orbitals.py` | `orca/orbitals.py` | `gaussian/orbitals.py` |
 | Substitutions and vacancies around a supercell centre (C3v-type defects) | `vasp/defect_c3v.py` | `qe/defect_c3v.py` | `siesta/defect_c3v.py` | n/a | n/a |
 | Distances within each atomic layer | `vasp/layer_distances.py` | `qe/layer_distances.py` | `siesta/layer_distances.py` | n/a | n/a |
@@ -70,7 +70,7 @@ One implementation per analysis (`compmattools/tools/`), one entry script per co
 | [`umap_projection`](#umap-projection) | `ml/UMAP.py` | - | ok | Standardise the first N feature columns of a CSV dataset and plot a 2D UMAP embedding coloured by a discrete class column. |
 | [`variables_correlations`](#variables-correlations) | `ml/VariablesCorrelations.py` | MaterialsProject | ok | For a materials dataset: histogram of bulk modulus, bulk modulus against element 'fractions', random-forest feature importance of those fractions with its test-set MSE and R2, and bulk modulus by space group. |
 | [`extract_defect_wfc`](#extract-defect-wfc) | `legacy/vasp/extract_defect_wfc.py` | VASP, VASPKIT | ok | Identify in-gap defect bands for both spin channels from EIGENVAL (between the bulk-like VBM and CBM, found from occupations and exchange splitting) and drive VASPKIT task 511 to export their real-space pseudo-wavefunctions. |
-| [`freysoldt_nv`](#freysoldt-nv) | `compmattools/tools/freysoldt.py` | VASP | ok | Charge transition level eps(0/-) of a defect (written for NV in diamond) from bulk, q = 0 and q = -1 calculations, with the Freysoldt (FNV) correction from doped applied to the charged state. |
+| [`freysoldt_nv`](#freysoldt-nv) | `compmattools/tools/freysoldt.py` | VASP, QuantumESPRESSO, SIESTA | validated | Charge-transition level eps(0/q) of a point defect with the Freysoldt (FNV) finite-size correction, for VASP, QE and SIESTA: pymatgen-analysis-defects on LOCPOT or cube potentials (any code), or doped on VASP directories (the original NV workflow). |
 | [`bilayer_info`](#bilayer-info) | `compmattools/tools/bilayer_info.py` | VASP, QuantumESPRESSO, SIESTA | ok | From a relaxed bilayer CONTCAR: vacuum thickness, double-layer thickness, and interlayer distance from k-means (k = 2) clustering of the z coordinates. |
 | [`level_scheme_template`](#level-scheme-template) | `templates/level_scheme_template.py` | VASP | ok | Vector-PDF Kohn-Sham level-scheme template: VB/CB continua as gradients, one column per spin channel, level bars with occupation arrows, optional excitation arrow and dimension bracket, panels in a grid. |
 | [`phonopy_thermal_compare`](#phonopy-thermal-compare) | `compmattools/tools/thermal_properties.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | ok | Compare Phonopy thermal properties (free energy, entropy, heat capacity, energy versus temperature) of several phases in one 2x2 figure; optionally report the values at chosen temperatures. |
@@ -639,29 +639,32 @@ Identify in-gap defect bands for both spin channels from EIGENVAL (between the b
 
 ## freysoldt_nv
 
-`compmattools/tools/freysoldt.py` · python · defects · status: **ok**
+`compmattools/tools/freysoldt.py` · python · defects · status: **validated**
 
-Charge transition level eps(0/-) of a defect (written for NV in diamond) from bulk, q = 0 and q = -1 calculations, with the Freysoldt (FNV) correction from doped applied to the charged state. Reports the level above the bulk VBM and as a fraction of the Kohn-Sham gap.
+Charge-transition level eps(0/q) of a point defect with the Freysoldt (FNV) finite-size correction, for VASP, QE and SIESTA: pymatgen-analysis-defects on LOCPOT or cube potentials (any code), or doped on VASP directories (the original NV workflow). Reports the electrostatic and alignment terms per axis and an alignment figure.
 
-- **Run:** `python vasp/freysoldt.py --help   # same script in vasp/`
+- **Run:** `python qe/freysoldt.py --bulk-out bulk.out --neutral-out q0.out --charged-out qm1.out --bulk-pot bulk_v.cube --charged-pot qm1_v.cube --potential-unit Ry --charge -1 --dielectric 5.7   # VASP: also --bulk/--neutral/--charged with doped`
 - **Inputs:** --bulk, --neutral, --charged: directories with vasprun.xml; the bulk and charged ones also with LOCPOT.; --dielectric: static dielectric constant (required; the original used 5.7 for diamond).
 - **Outputs:** freysoldt_correction_NVm.pdf and .png (correction plot) with .provenance.json; with --json, E_corr_Freysoldt_qm1_eV, epsilon_0m_above_VBM_eV, gap_KS_bulk_eV and the energies.
-- **Python packages:** numpy, matplotlib, pymatgen, doped
+- **Python packages:** numpy, matplotlib, pymatgen, pymatgen-analysis-defects (any code) or doped (VASP engine)
 - **External programs:** -
-- **Status detail:** Runs --help. Not run on real outputs here; doped does not import in the author's conda environment (doped requires a different pymatgen).
-- **Per code:** `vasp/freysoldt.py`
-- **Not available for:** qe: the FNV correction is wrapped from doped, which reads VASP LOCPOT only; a cube-based version needs pymatgen-analysis-defects (not installed: needs the PI's approval); siesta: same as QE: doped reads VASP LOCPOT only; orca: molecular code: no periodic images, so no finite-size correction; gaussian: molecular code: no periodic images, so no finite-size correction
+- **Status detail:** Validated on analytic cases with pymatgen-analysis-defects 2026.3.20 (test venv). Not run on real defect outputs here.
+- **Per code:** `vasp/freysoldt.py`, `qe/freysoldt.py`, `siesta/freysoldt.py`
+- **Not available for:** orca: molecular code: no periodic images, so no finite-size correction; gaussian: molecular code: no periodic images, so no finite-size correction
 - **Former paths:** `VASPtools/freysoldt_correction.py`
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** FNV electrostatic term of a point charge in cubic cells (L = 8, 12 A) equals minus pymatgen's Ewald energy within 0.1 % and scales as q^2/eps; a defect potential equal to the model potential gives zero alignment; a constant 0.05 eV offset is recovered as the alignment; cube unit and sign conversion. Not covered: No real defect calculation of any code; the energy and VBM readers are those of compmattools.io (checked separately). The doped engine is not tested (doped does not import in either environment). Tests: `tests/test_freysoldt.py`
 - **Known issues:**
   - A private doped function (_get_species_from_composition_diff) is replaced at run time. This depends on doped's internals and may break with other doped versions.
-  - Only the (0/-) level: charge states 0 and -1 are fixed in the code.
   - The VBM is the bulk Kohn-Sham VBM; the result inherits the functional's gap error.
+  - The doped engine (VASP directories) handles only (0/-); the any-code engine takes --charge.
+  - Cube potentials must be the potential energy of an electron (VASP LOCPOT convention) in the stated unit; the QE pp.x and SIESTA conventions were not checked on real files here.
 - **Changed from the original script:**
   - The three directories and the dielectric constant are arguments (were placeholders and a fixed 5.7). The dielectric constant has no default, so a run on another material cannot silently use diamond's value.
   - doped is imported and patched only when the calculation runs, not at import.
   - Figure saved as PDF and PNG (was PNG only).
   - The doped correction plot is drawn under the shared style and saved with caveats (--style editorial|modern).
+  - Any-code engine through pymatgen-analysis-defects (installed in the test venv with the PI's approval, 2026-12-01): potentials from VASP LOCPOT or cube files (QE pp.x, SIESTA) with a stated unit and sign, energies from any periodic code, bulk VBM from its eigenvalues, general charge q; alignment figure with the three axes.
 
 ## bilayer_info
 

@@ -184,6 +184,7 @@ def test_python_script_imports_resolve(t):
     check_version_constraints(t)
     tree = ast.parse(source(t), filename=t["path"])
     missing = unavailable_packages(tree)
+    load_time = {id(x) for x in module_level_nodes(tree)}
     for node in ast.walk(tree):
         if not isinstance(node, (ast.Import, ast.ImportFrom)):
             continue
@@ -196,6 +197,10 @@ def test_python_script_imports_resolve(t):
         try:
             exec(code, {"__name__": "compmattools_import_check"})
         except ModuleNotFoundError as e:
+            if id(node) not in load_time:
+                # imported inside a function: an optional dependency loaded only when that path runs
+                missing[f"{names[0]} (optional, imported inside a function)"] = "ModuleNotFoundError"
+                continue
             # A module the script did not name is missing deep inside a dependency:
             # an inconsistent environment (e.g. mp-api newer than pymatgen), not the script.
             if not any(n == e.name or n.startswith(f"{e.name}.") for n in names):

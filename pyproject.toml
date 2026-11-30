@@ -24,7 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 ml = ["scikit-learn", "matminer", "mp-api", "seaborn", "umap-learn", "adjustText"]
-defects = ["doped"]
+defects = ["doped", "pymatgen-analysis-defects"]
 test = ["pytest>=7"]
 
 [project.scripts]

@@ -41,11 +41,8 @@ ANALYSES = {
     "diffusion": ("diffusion_green_kubo", "diffusion_green_kubo", "Diffusion coefficient from the VACF (Green-Kubo)",
                   ("vasp", "qe", "siesta", "orca"), {"gaussian": "no VACF source: see vacf"}),
     "huang_rhys": ("huang_rhys", "huang_rhys", "Huang-Rhys factors (energy, displacement and mode-resolved methods)", ALL, {}),
-    "freysoldt": ("freysoldt", "freysoldt_nv", "Charge-transition level with the Freysoldt (FNV) correction", ("vasp",),
-                  {"qe": "the FNV correction is wrapped from doped, which reads VASP LOCPOT only; a cube-based version "
-                         "needs pymatgen-analysis-defects (not installed: needs the PI's approval)",
-                   "siesta": "same as QE: doped reads VASP LOCPOT only",
-                   "orca": "molecular code: no periodic images, so no finite-size correction",
+    "freysoldt": ("freysoldt", "freysoldt_nv", "Charge-transition level with the Freysoldt (FNV) correction", PERIODIC,
+                  {"orca": "molecular code: no periodic images, so no finite-size correction",
                    "gaussian": "molecular code: no periodic images, so no finite-size correction"}),
     "orbitals": ("orbital_cubes", "orbital_cubes", "Orbital / band wavefunctions as volumetric files (inputs for the code's post-processor)", ALL, {}),
     "defect_c3v": ("c3v_defects", "c3v_defects", "Substitutions and vacancies around a supercell centre (C3v-type defects)", PERIODIC,
