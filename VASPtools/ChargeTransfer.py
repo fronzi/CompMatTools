@@ -13,10 +13,13 @@ Rewritten in stage 2A from the documented purpose: the original stopped at an
 incomplete line (`tran1=`, line 85) and divided grid sums by the cell volume. Here
 electrons = grid sum / N_grid (VASP stores rho * V_cell). Two definitions are reported:
 
-* plane partition of the density difference (standard):
+* plane partition of the density difference (recommended, reported first):
       dN_lower = N_below(AB) - N_below(A) - N_below(B),   dN_upper likewise above;
-* the original script's definition:
+  it is the integral of delta_rho = rho_AB - rho_A - rho_B on each side of the plane,
+  so the fragments' own density tails across the plane cancel;
+* the original script's definition, kept for comparison with earlier results:
       to_lower = N_below(AB) - N_total(A),   to_upper = N_above(AB) - N_total(B).
+  It counts any tail of A above the plane (and of B below it) as transferred charge.
 """
 
 import argparse
@@ -89,6 +92,7 @@ def charge_transfer(ab, lower, upper, structure, lower_species, upper_species):
         "original_definition_to_lower_e": n_ab["below"] - n_a["total"],
         "original_definition_to_upper_e": n_ab["above"] - n_b["total"],
         "N_total_change_e": n_ab["total"] - (n_a["total"] + n_b["total"]),
+        "recommended_definition": "dN_lower_e / dN_upper_e (plane partition of rho_AB - rho_A - rho_B)",
     }
 
 
@@ -122,8 +126,8 @@ def main(argv=None):
         print(f"NELECT (OUTCAR): {nelect}    electrons in CHGCAR: {r['N_AB']['total']:.4f}")
         print(f"Interface at fractional z = {r['interface_frac_z']:.4f}")
         print(f"Electrons below / above (combined): {r['N_AB']['below']:.4f} / {r['N_AB']['above']:.4f}")
-        print(f"Plane-partitioned transfer: lower {r['dN_lower_e']:+.4f} e, upper {r['dN_upper_e']:+.4f} e")
-        print(f"Original definition:        to {a.lower_species.format(m=m)} {r['original_definition_to_lower_e']:+.4f} e, "
+        print(f"Transfer (recommended, plane partition of delta-rho): lower {r['dN_lower_e']:+.4f} e, upper {r['dN_upper_e']:+.4f} e")
+        print(f"Original definition (for comparison):              to {a.lower_species.format(m=m)} {r['original_definition_to_lower_e']:+.4f} e, "
               f"to upper {r['original_definition_to_upper_e']:+.4f} e")
         print(f"Change of total electron count on forming the interface: {r['N_total_change_e']:+.4f} e")
         print("---------------------------------")

@@ -53,7 +53,6 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | [`plot_energy_levels`](#plot-energy-levels) | `VASPtools/plot_energy_levels.py` | VASP | ok | Kohn-Sham eigenvalues per spin channel from EIGENVAL, referenced to a Fermi energy, with the value annotated on each level. |
 | [`plot_pdos_template`](#plot-pdos-template) | `VASPtools/plot_pdos_template.py` | VASP | ok | Publication pDOS for one or several systems: built-in vasprun.xml/DOSCAR parser, user-defined element/orbital groups, spin-mirrored panels, magnification shown in the legend, antiferromagnetic sublattices from OUTCAR moments, and band centre over an explicit, always-reported energy window. |
 | [`bond_angle_histograms`](#bond-angle-histograms) | `VASPtools/radial_distr_funct.py` | VASP | ok | Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR. |
-| [`generate_bilayer_notebook`](#generate-bilayer-notebook) | `VASPtools/generate_bilayer.ipynb` | VASP | ok | Scratch notebook from the development of GenerateBilayers.py. |
 
 ## omp_parallelism
 
@@ -302,7 +301,7 @@ Charge transfer across a metal/MoS2-type interface, for a series of systems, fro
 - **Known issues:**
   - A plane partition is not a Bader or Hirshfeld partition; tails of one fragment's density across the plane count for the other.
   - Assumes the c axis along z, the same grid in all three CHGCARs, and no atoms wrapped across the cell boundary.
-  - Which of the two transfer definitions to quote is the author's decision; both are reported.
+  - The plane-partitioned transfer dN is the recommended quantity (reported first, and named in the JSON under recommended_definition); the original definition is kept only for comparison with earlier results.
 - **Changed from the original script:**
   - Rewritten from the documented purpose: the right-hand side of line 85 ('tran1=') was not recoverable; the variable was never used.
   - Electrons are grid sum / N_grid; the original divided grid sums by the cell volume, which does not give electrons.
@@ -357,20 +356,20 @@ Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kB
 
 - **Run:** `python VASPtools/ElasticProperties.py OUTCAR --json elastic.json`
 - **Inputs:** OUTCAR from an IBRION = 6, ISIF >= 3 run (default ./OUTCAR).
-- **Outputs:** Cij.csv (GPa) and output.csv in --outdir (default: the OUTCAR's directory), each with a .provenance.json; with --directional, YoungsModulus.eps and LinearCompress.eps; with --json, K_Voigt_GPa, K_Reuss_GPa, G_Voigt_GPa, G_Reuss_GPa, K_VRH_GPa, G_VRH_GPa, poisson_ratio_isotropic and Cij_GPa.
+- **Outputs:** Cij.csv (GPa, Voigt order xx yy zz yz xz xy, labelled) and output.csv in --outdir (default: the OUTCAR's directory), each with a .provenance.json; with --directional, YoungsModulus.eps and LinearCompress.eps; with --json, K_Voigt_GPa, K_Reuss_GPa, G_Voigt_GPa, G_Reuss_GPa, K_VRH_GPa, G_VRH_GPa, poisson_ratio_isotropic and Cij_GPa.
 - **Python packages:** numpy, pandas, matplotlib
 - **External programs:** -
 - **Status detail:** moduli() is checked by tests/test_elastic_moduli.py against closed forms (isotropic tensors from K and G; a cubic tensor): a validation, nothing fitted. The OUTCAR reader was run only on an analytic tensor written in the OUTCAR block format, not on a real OUTCAR, so the tool is not marked validated yet.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
-  - The directional functions index the compliance in Voigt order (xx, yy, zz, yz, xz, xy); VASP prints the tensor as XX YY ZZ XY YZ ZX. Bulk and shear moduli do not depend on this; the directional maps do. Unverified.
-  - Every 7-column line with a two-letter first field after the first 'TOTAL ...' line is read; the script now stops unless exactly 6 rows are found.
+  - The last TOTAL ELASTIC MODULI block in the file is read; the script stops unless it finds the 'Direction' header and 6 labelled rows.
 - **Changed from the original script:**
   - G_Voigt formula corrected to ((C11+C22+C33) - (C12+C23+C31) + 3(C44+C55+C66))/15 (Hill 1952). The original had a factor 4 on the first two sums, which overestimates G_V by ((C11+C22+C33) - (C12+C23+C31))/5: for an isotropic tensor with K = 100 GPa and G = 50 GPa it gave G_V = 110 GPa, G_VRH = 80 GPa and Poisson ratio 0.184 instead of 50, 50 and 0.286. Every G_V, G_VRH and Poisson ratio computed with the old script is affected; K values are not.
   - np.float replaced by float (np.float was removed in NumPy 1.24; same meaning).
   - The summary table is built from an ordered list. The original built it from a Python set, which reorders the values, so the labels in output.csv could be attached to the wrong numbers.
   - OUTCAR path and output directory are arguments (were a placeholder plus a project sub-folder).
   - The directional maps, unreachable after sys.exit in the original, run with --directional; pylab.colorbar replaced by plt.colorbar, tick labels trimmed to the 6 ticks, and a stray imshow in the shear loop removed so that it runs on current matplotlib.
+  - The tensor is reordered to Voigt order (xx, yy, zz, yz, xz, xy) from the component labels printed in the OUTCAR ('Direction' line and row labels), so the directional maps index the compliance correctly whatever order the file uses. Cij.csv is written in Voigt order with row and column labels. K and G do not depend on this order.
 
 ## elastic_tensor_ml
 
@@ -755,18 +754,3 @@ Gaussian-broadened histograms of interatomic distances per element pair (bond-le
   - Debug prints removed (one per atom pair, and 'stop' at import).
   - Figures are saved (PDF and PNG) instead of only shown; --show opens them; --no-plot skips them.
   - Options for all parameters that were hard-coded (sigma, ranges, species, cutoff).
-
-## generate_bilayer_notebook
-
-`VASPtools/generate_bilayer.ipynb` · notebook · scratch · status: **ok**
-
-Scratch notebook from the development of GenerateBilayers.py. It holds a single cell that imports ZSLGenerator.
-
-- **Run:** `Not a tool; use GenerateBilayers.py.`
-- **Inputs:** -
-- **Outputs:** -
-- **Python packages:** pymatgen
-- **External programs:** jupyter
-- **Status detail:** Valid notebook JSON; nothing to run.
-- **Known issues:**
-  - Imports from pymatgen.analysis.interface, a path that pymatgen itself warns will be removed; GenerateBilayers.py uses pymatgen.analysis.interfaces.zsl.

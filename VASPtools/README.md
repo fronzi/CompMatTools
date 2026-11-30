@@ -154,5 +154,5 @@ It groups these distances based on a specified tolerance, allowing for detailed 
 **Input:** None (dataset is downloaded through matminer).
 **Output:** Cross-validation scores and residual plot.
 
-### 28. generate_bilayer.ipynb
-Scratch notebook used while developing `GenerateBilayers.py`.
+### 28. generate_bilayer.ipynb (removed)
+A scratch notebook with one import cell, superseded by `GenerateBilayers.py`. Removed in December 2026; it is in the git history.

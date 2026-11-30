@@ -57,6 +57,47 @@ def get_elastic_tensor(filename):
     return np.asarray(elastic_tensor).astype(float)
 
 
+# Voigt index of each Cartesian pair: xx yy zz yz xz xy -> 0..5 (symmetric pairs share an index)
+VOIGT_INDEX = {"XX": 0, "YY": 1, "ZZ": 2, "YZ": 3, "ZY": 3, "XZ": 4, "ZX": 4, "XY": 5, "YX": 5}
+
+
+def read_elastic_tensor_voigt(filename):
+    """Elastic tensor in Voigt order (xx, yy, zz, yz, xz, xy), in the units of the file.
+
+    The component order is taken from the file itself: the column labels of the
+    'Direction' line under 'TOTAL ELASTIC MODULI' and the label at the start of each row.
+    Returns (tensor, labels_in_file_order).
+    """
+    with open(filename) as f:
+        lines = f.readlines()
+    start = max((i for i, l in enumerate(lines) if l.split()[:3] == ["TOTAL", "ELASTIC", "MODULI"]), default=None)
+    if start is None:
+        raise ValueError(f"no 'TOTAL ELASTIC MODULI' block in {filename}")
+    cols, rows, data = None, [], []
+    for line in lines[start + 1:]:
+        inp = line.split()
+        if not inp or set(line.strip()) == {"-"}:
+            if data and len(data) == 6:
+                break
+            continue
+        if inp[0] == "Direction":
+            cols = inp[1:]
+        elif len(inp) == 7 and inp[0] in VOIGT_INDEX:
+            rows.append(inp[0])
+            data.append([float(x) for x in inp[1:]])
+        if len(data) == 6:
+            break
+    if cols is None or len(data) != 6:
+        raise ValueError(f"could not read the 6x6 TOTAL ELASTIC MODULI block with its 'Direction' header in {filename}")
+    ri = [VOIGT_INDEX[r] for r in rows]
+    ci = [VOIGT_INDEX[c] for c in cols]
+    if sorted(ri) != list(range(6)) or sorted(ci) != list(range(6)):
+        raise ValueError(f"unexpected component labels: rows {rows}, columns {cols}")
+    C = np.zeros((6, 6))
+    C[np.ix_(ri, ci)] = np.asarray(data)
+    return C, cols
+
+
 
 
 def VoigtMat():
@@ -147,9 +188,8 @@ def moduli(Cij):
 def directional_plots(Sij, outdir, show=False):
     """Directional maps (unreachable after sys.exit in the original script).
 
-    Caveat: the functions above index the compliance with the Voigt order (xx, yy, zz,
-    yz, xz, xy); VASP prints the tensor as XX YY ZZ XY YZ ZX. Until the order is
-    checked, treat these maps as unverified. The bulk and shear moduli are unaffected.
+    Sij must be in Voigt order (xx, yy, zz, yz, xz, xy), as returned by
+    read_elastic_tensor_voigt; main() reorders the OUTCAR tensor before calling this.
     """
     import matplotlib
     import matplotlib.pyplot as plt
@@ -219,7 +259,7 @@ def directional_plots(Sij, outdir, show=False):
 ASSUMPTIONS = [
     "The TOTAL ELASTIC MODULI block of OUTCAR is in kBar; Cij = value / 10 gives GPa.",
     "Voigt-Reuss-Hill averages of a single-crystal tensor; the Poisson ratio is the isotropic one from K_VRH and G_VRH.",
-    "K and G are sums over the normal block and the shear diagonal, so they do not depend on the order of the shear components (VASP prints XX YY ZZ XY YZ ZX).",
+    "The tensor is reordered to Voigt order (xx, yy, zz, yz, xz, xy) using the component labels printed in the OUTCAR block.",
 ]
 KEYS = {'Voigt bulk modulus': 'K_Voigt_GPa', 'Reuss bulk modulus ': 'K_Reuss_GPa', 'Voigt shear modulus': 'G_Voigt_GPa',
         'Reuss shear modulus': 'G_Reuss_GPa', 'Voigt-Reuss-Hill bulk modulus': 'K_VRH_GPa',
@@ -231,21 +271,21 @@ def main(argv=None):
     p.add_argument("outcar", nargs="?", default="OUTCAR")
     p.add_argument("--outdir", help="where to write Cij.csv and output.csv (default: the OUTCAR's directory, as before)")
     p.add_argument("--directional", action="store_true",
-                   help="also make the directional maps (unverified component order; see the docstring)")
+                   help="also make the directional Young's modulus, linear compressibility and shear maps")
     p.add_argument("--show", action="store_true", help="open the directional maps in a window")
     add_json_argument(p)
     a = p.parse_args(argv)
     outdir = Path(a.outdir) if a.outdir else Path(a.outcar).resolve().parent
     outdir.mkdir(parents=True, exist_ok=True)
 
-    elastic_tensor = get_elastic_tensor(a.outcar)
-    if elastic_tensor.shape != (6, 6):
-        raise ValueError(f"expected a 6x6 TOTAL ELASTIC MODULI block in {a.outcar}, got shape {elastic_tensor.shape}")
+    elastic_tensor, file_order = read_elastic_tensor_voigt(a.outcar)
+    print(f"Component order in {a.outcar}: {' '.join(file_order)}; reordered to Voigt order xx yy zz yz xz xy")
 
     Cij = elastic_tensor/10
 
-    df = pd.DataFrame(Cij)
-    df.to_csv(outdir / 'Cij.csv', index=False)
+    voigt_labels = ["xx", "yy", "zz", "yz", "xz", "xy"]
+    df = pd.DataFrame(Cij, index=voigt_labels, columns=voigt_labels)
+    df.to_csv(outdir / 'Cij.csv', index_label="C_ij (GPa)")
     write_provenance(outdir / 'Cij.csv', TOOL_ID, __file__, argv, [a.outcar])
 
     m = moduli(Cij)
@@ -258,7 +298,6 @@ def main(argv=None):
 
     outputs = [outdir / 'Cij.csv', outdir / 'output.csv']
     if a.directional:
-        print("Caveat: directional maps assume the Voigt order of shear components; VASP prints XX YY ZZ XY YZ ZX. Unverified.")
         outputs += directional_plots(np.linalg.inv(Cij), outdir, show=a.show)
 
     if a.json_out:
