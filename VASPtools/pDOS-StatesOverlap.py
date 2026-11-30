@@ -320,10 +320,10 @@ def crawl_directory(root_path):
 
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
-    v = Vasprun('/Users/marco/Dropbox/Work/WORKING_DIR_UTS/InSe/test/InSe-1/dos/vasprun.xml')
+    v = Vasprun('/path/to/vasprun.xml')  # PLACEHOLDER
 
 # Define the root path to start the search
-root_path = '/Users/marco/Dropbox/Work/WORKING_DIR_UTS/InSe/test/'
+root_path = '/path/to/root/directory/'  # PLACEHOLDER
 
 # Start crawling from the root directory
 crawl_directory(root_path)

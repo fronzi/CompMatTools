@@ -27,9 +27,9 @@ from doped.analysis import DefectParser
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-bulk_path = "/home/562/mxf562/storagejm11/DATA/Diamond_Bulk/444_pristine_spin2/neutral/PBE"
-nv0_path  = "/home/562/mxf562/storagejm11/DATA/Diamond_Bulk/444_gamma_0_PBE_HSE_CAM/PBE/ES1"
-nvm_path  = "/home/562/mxf562/storagejm11/DATA/Diamond_Bulk/444_gamma_PBE_HSE_CAM/PBE/ES1"
+bulk_path = "/path/to/bulk/calculation"       # PLACEHOLDER
+nv0_path  = "/path/to/NV0/defect/calculation"  # PLACEHOLDER
+nvm_path  = "/path/to/NV-/defect/calculation"  # PLACEHOLDER
 
 DIELECTRIC = 5.7
 
