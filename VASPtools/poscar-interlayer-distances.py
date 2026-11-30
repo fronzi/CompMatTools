@@ -1,9 +1,19 @@
+"""Interatomic distances within each layer of a POSCAR, grouped into neighbour shells.
+
+    python poscar-interlayer-distances.py [POSCAR] [--layer-tol 0.1] [--distance-tol 0.05]
+
+A layer is the set of atoms whose z coordinate is within --layer-tol (Angstrom) of a
+given atom's z. Distances use the minimum-image convention.
+"""
+import argparse
+
 import numpy as np
 from ase.io import read
-from ase.geometry import get_distances
+
 
 def read_poscar(filename):
     return read(filename, format='vasp')
+
 
 def classify_distances(atoms, layer_tolerance=0.1, distance_tolerance=0.05):
     # Determine unique z-coordinates to identify layers
@@ -47,9 +57,18 @@ def classify_distances(atoms, layer_tolerance=0.1, distance_tolerance=0.05):
         for rank, group in classified_distances:
             for item in group:
                 print(f"{rank}th shortest: Distance between {item[0]} and {item[1]}: {item[2]:.3f} Å")
+    return layers
 
-# Load the POSCAR file
-atoms = read_poscar('POSCAR')  # Replace 'POSCAR' with your actual file path
 
-# Print and classify the distances between atoms in the same layer with tolerance
-classify_distances(atoms)
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("poscar", nargs="?", default="POSCAR")
+    p.add_argument("--layer-tol", type=float, default=0.1, help="Angstrom (default 0.1)")
+    p.add_argument("--distance-tol", type=float, default=0.05, help="Angstrom (default 0.05)")
+    a = p.parse_args(argv)
+    classify_distances(read_poscar(a.poscar), a.layer_tol, a.distance_tol)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

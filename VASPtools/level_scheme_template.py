@@ -280,13 +280,73 @@ EXAMPLE = {   # eigenvalues (eV) relative to the VBM, as in the paper's Fig. 5 (
     'HSE': dict(GS=(.67, (1.88, 1.88), 1.63, (4.91, 4.91), 5.75), ES=(.41, (2.11, 2.11), 2.66, (4.34, 4.34), 5.74)),
     'CAM': dict(GS=(.69, (1.96, 1.96), 1.69, (6.33, 6.33), 7.38), ES=(.45, (2.20, 2.20), 4.04, (5.11, 5.11), 7.37))}
 
-if __name__ == '__main__':
-    setup()
+def _example_figure():
+    """The NV- figure of the paper, from EXAMPLE. Illustrative layout only: do not cite these numbers."""
     funcs = ['PBE', 'HSE', 'CAM']
     specs = [[nv_panel('ES', *EXAMPLE[f]['ES']) for f in funcs],
              [nv_panel('GS', *EXAMPLE[f]['GS'], dEa1e=EXAMPLE[f]['GS'][3][0] - EXAMPLE[f]['GS'][2]) for f in funcs]]
-    fig, _ = scheme_grid(specs, col_titles=funcs, row_titles=['Excited state', 'Ground state'],
-                         subtitle=u'4×4×4 supercell, Γ point', ymax=8.6)
-    fig.savefig('level_scheme_example.pdf')          # fixed canvas: the PDF page is the printed size
-    fig.savefig('level_scheme_example.png', dpi=200)
-    print('wrote level_scheme_example.pdf / .png')
+    return scheme_grid(specs, col_titles=funcs, row_titles=['Excited state', 'Ground state'],
+                       subtitle=u'4×4×4 supercell, Γ point', ymax=8.6)
+
+
+def load_spec_file(path):
+    """Figure description from JSON: {"specs": [[panel, ...], ...], "col_titles": [...], "row_titles": [...],
+    "subtitle": "...", "ymax": 8.6}. Panels follow the dictionary format in the module docstring; colours may
+    be "BLUE"/"RED" (the palette above) or any matplotlib colour; index triples may be JSON lists."""
+    import json
+
+    with open(path, encoding='utf-8') as f:
+        d = json.load(f)
+    palette = {'BLUE': BLUE, 'RED': RED, 'INK': INK}
+    for row in d['specs']:
+        for spec in row:
+            for ch in spec['channels']:
+                if 'color' in ch:
+                    ch['color'] = palette.get(ch['color'], ch['color'])
+            if spec.get('excitation'):
+                spec['excitation'] = tuple(tuple(x) for x in spec['excitation'])
+            if spec.get('bracket'):
+                spec['bracket']['a'] = tuple(spec['bracket']['a'])
+                spec['bracket']['b'] = tuple(spec['bracket']['b'])
+    kw = {k: d[k] for k in ('col_titles', 'row_titles', 'subtitle', 'ymax') if k in d}
+    return d['specs'], kw
+
+
+def main(argv=None):
+    import argparse
+    import sys
+    from pathlib import Path
+
+    p = argparse.ArgumentParser(description="Kohn-Sham level-scheme figure. Without --spec it draws the built-in "
+                                "EXAMPLE (illustrative numbers, not results).")
+    p.add_argument("--spec", help="JSON file with the panels (see load_spec_file)")
+    p.add_argument("--out", help="output stem (default level_scheme_example, or the --spec file name)")
+    a = p.parse_args(argv)
+
+    try:
+        from compmattools.provenance import write_provenance
+    except ImportError:  # running from a clone without `pip install`, or with an older install
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
+            del sys.modules[_m]
+        from compmattools.provenance import write_provenance
+
+    setup()
+    if a.spec:
+        specs, kw = load_spec_file(a.spec)
+        fig, _ = scheme_grid(specs, **kw)
+        stem = a.out or Path(a.spec).with_suffix('').name
+    else:
+        fig, _ = _example_figure()
+        stem = a.out or 'level_scheme_example'
+    inputs = [a.spec] if a.spec else []
+    fig.savefig(stem + '.pdf')          # fixed canvas: the PDF page is the printed size
+    fig.savefig(stem + '.png', dpi=200)
+    for ext in ('.pdf', '.png'):
+        write_provenance(stem + ext, 'level_scheme_template', __file__, argv, inputs)
+    print(f'wrote {stem}.pdf / .png')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

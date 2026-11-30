@@ -8,7 +8,14 @@ GenerateBilayer3.2.py
 - Logs a CSV row per run/candidate/pick into ./bilayers_summary.csv
 
 Tip: we disable numba by default to avoid llvmlite/libffi issues.
+
+    python GenerateBilayers.py --substrate POSCAR_WO3 --film POSCAR_graphene [--max-mismatch 0.05] [--gap 3.3] ...
+
+Every setting in the configuration block below is also a command-line option (see --help);
+the defaults are the values in that block. Output file names are fixed, as before.
 """
+
+import argparse
 
 import os
 import sys
@@ -24,9 +31,9 @@ os.environ.setdefault("NUMBA_DISABLE_JIT", "1")
 
 try:
     from pymatgen.analysis.interfaces.zsl import ZSLGenerator
-except Exception:
-    print("ERROR: Could not import ZSLGenerator (pymatgen). Install/update from conda-forge.")
-    sys.exit(1)
+except Exception as _err:  # reported when the tool runs, not at import
+    ZSLGenerator = None
+    _ZSL_IMPORT_ERROR = _err
 
 try:
     from ase.io import read as ase_read, write as ase_write
@@ -75,12 +82,14 @@ CSV_COLUMNS = [
 def _now():
     return datetime.now().isoformat(timespec="seconds")
 
-def ensure_csv_header(filename: str = CSV_FILE):
+def ensure_csv_header(filename: str = None):
+    filename = filename or CSV_FILE  # read at call time, so that --csv takes effect
     if not os.path.isfile(filename):
         with open(filename, "w", newline="") as f:
             csv.DictWriter(f, fieldnames=CSV_COLUMNS).writeheader()
 
-def append_to_csv(row: dict, filename: str = CSV_FILE):
+def append_to_csv(row: dict, filename: str = None):
+    filename = filename or CSV_FILE
     out = {k: row.get(k, "") for k in CSV_COLUMNS}
     out["timestamp"] = out["timestamp"] or _now()
     out["run_id"] = out["run_id"] or RUN_ID_TAG or ""
@@ -378,5 +387,45 @@ def main():
 
     append_to_csv({"mode": "RUN", "status": "end"})
 
-if __name__ == "__main__":
+# Command-line options -> module settings (name, type, help); defaults are the values above.
+_OPTIONS = [
+    ("--substrate", "POSCAR_WO3", str, "substrate POSCAR (default POSCAR_WO3)"),
+    ("--film", "POSCAR_GRAPHENE", str, "film POSCAR, strained to the substrate (default POSCAR_graphene)"),
+    ("--max-mismatch", "MAX_MISMATCH", float, "ZSL max lattice mismatch, fraction"),
+    ("--max-angle-diff", "MAX_ANGLE_DIFF", float, "ZSL max angle difference, degrees"),
+    ("--max-area", "MAX_AREA", float, "ZSL max supercell area, Angstrom^2"),
+    ("--rot-step", "ROT_STEP_DEG", float, "substrate rotation step, degrees"),
+    ("--fallback-max-multi-film", "FALLBACK_MAX_MULTI_FILM", int, "near-commensurate search: max film multiplicity"),
+    ("--fallback-max-multi-sub", "FALLBACK_MAX_MULTI_SUB", int, "near-commensurate search: max substrate multiplicity"),
+    ("--fallback-max-cells", "FALLBACK_MAX_CELLS", int, "near-commensurate search: max candidate cells"),
+    ("--autopick-max-strain", "AUTOPICK_MAX_ABS_STRAIN", float, "auto-pick: max |strain| of the film, percent"),
+    ("--autopick-max-area", "AUTOPICK_MAX_AREA", float, "auto-pick: max area, Angstrom^2"),
+    ("--gap", "GAP_A", float, "interlayer gap of the quick bilayer, Angstrom"),
+    ("--vacuum-c", "VACUUM_C", float, "c length of the quick bilayer cell, Angstrom"),
+    ("--csv", "CSV_FILE", str, "summary CSV (default bilayers_summary.csv)"),
+    ("--run-id", "RUN_ID_TAG", str, "tag written to the CSV"),
+]
+
+
+def cli(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for flag, name, typ, help_ in _OPTIONS:
+        p.add_argument(flag, type=typ, default=globals()[name], help=f"{help_} [{globals()[name]}]")
+    p.add_argument("--no-rotate", action="store_true", help="do not rotate the substrate in the ZSL search")
+    p.add_argument("--no-bilayer", action="store_true", help="do not write POSCAR_bilayer_check")
+    p.add_argument("--log-picks-only", action="store_true", help="do not log every fallback candidate to the CSV")
+    a = p.parse_args(argv)
+    for flag, name, typ, help_ in _OPTIONS:
+        globals()[name] = getattr(a, flag.lstrip("-").replace("-", "_"))
+    globals()["ROTATE_SUBSTR"] = not a.no_rotate
+    globals()["MAKE_BILAYER"] = not a.no_bilayer
+    globals()["LOG_ALL_FALLBACK_CAND"] = not a.log_picks_only
+    if ZSLGenerator is None:
+        print(f"ERROR: Could not import ZSLGenerator (pymatgen): {_ZSL_IMPORT_ERROR}. Install/update from conda-forge.")
+        return 1
     main()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(cli())
