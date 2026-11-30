@@ -1,63 +1,49 @@
-"""Total and element-projected DOS from a vasprun.xml, energies relative to E_F.
+"""Total and element-projected DOS from a vasprun.xml, energies relative to E_F, in the
+shared style. The same plot for QE and SIESTA: multicode/dos_plot.py.
 
-    python pDOS.py [vasprun.xml] [--emin -10 --emax 10] [--sigma 0.05] [--stack] [--out NAME_pdos]
+    python pDOS.py [vasprun.xml] [--emin -10 --emax 10] [--sigma 0.05] [--out NAME_pdos] [--style both]
 """
 import argparse
 import os
 import sys
 from pathlib import Path
 
-import matplotlib.pyplot as plt
-from pymatgen.io.vasp import Vasprun
-from pymatgen.electronic_structure.plotter import DosPlotter
+import numpy as np
 
 try:
-    from compmattools.compat import plot_axes
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import io, plotting, style
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.compat import plot_axes
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import io, plotting, style
 
 TOOL_ID = "pdos_element"
 
 
-def element_dos_plot(vasprun_path, energy_range=(-10, 10), dos_sigma=0.05, stack_dos=False,
-                     plot_title="Element-Resolved Density of States"):
-    # === Load VASP data ===
-    vasprun = Vasprun(vasprun_path)
-    complete_dos = vasprun.complete_dos
+def smear(energies, dens, sigma):
+    """Gaussian smearing of [nspin, ne] densities on a uniform energy grid (sigma in eV); 0 = none."""
+    if not sigma:
+        return dens
+    from scipy.ndimage import gaussian_filter1d
 
-    # === Initialize plotter ===
-    dos_plotter = DosPlotter(sigma=dos_sigma, stack=stack_dos)
+    de = float(np.mean(np.diff(energies)))
+    return gaussian_filter1d(np.asarray(dens, float), sigma / de, axis=-1, mode="constant")
 
-    # Add total DOS
-    dos_plotter.add_dos("Total DOS", complete_dos)
 
-    # Add element-projected DOS
-    element_dos_dict = complete_dos.get_element_dos()
-    for el in element_dos_dict:
-        dos_plotter.add_dos(el, element_dos_dict[el])
-
-    # === Generate and style the plot ===
-    ax = plot_axes(dos_plotter.get_plot(xlim=energy_range, ylim=(0, None)))
-
-    # Plot styling
-    ax.set_title(plot_title, fontsize=16, fontweight='bold')
-    ax.set_xlabel("Energy (eV)", fontsize=14)
-    ax.set_ylabel("DOS (states/eV)", fontsize=14)
-    ax.axvline(x=0, color='k', linestyle='--', linewidth=1)  # Fermi level
-    ax.grid(True, linestyle=':', alpha=0.6)
-
-    # === Remove duplicate legend entries ===
-    handles, labels = ax.get_legend_handles_labels()
-    unique = dict(zip(labels, handles))
-    ax.legend(unique.values(), unique.keys(), fontsize=10)
-
-    ax.figure.tight_layout()
-    return ax.figure
+def element_dos_plot(vasprun_path, energy_range=(-10, 10), dos_sigma=0.05, title=None):
+    pd = io.read_projected_dos(vasprun_path, "vasp")
+    if not pd.projections:
+        print(f"Note: no projected DOS in {vasprun_path} (needs LORBIT >= 10); plotting the total DOS only.")
+    total = smear(pd.energies, pd.total, dos_sigma)
+    proj = {k: smear(pd.energies, v, dos_sigma) for k, v in pd.projections.items()}
+    fig, ax = style.figure("single", aspect=0.78)
+    plotting.dos(ax, pd.energies, total, proj, reference=pd.efermi, window=energy_range,
+                 total_label="total")
+    ax.legend(loc="upper right", ncol=2 if len(proj) > 3 else 1)
+    if title:
+        ax.set_title(title, loc="left", fontsize="small", color=style.MUTED)
+    return fig, pd
 
 
 def main(argv=None):
@@ -65,20 +51,28 @@ def main(argv=None):
     p.add_argument("vasprun", nargs="?", default="vasprun.xml")
     p.add_argument("--emin", type=float, default=-10, help="eV relative to E_F (default -10)")
     p.add_argument("--emax", type=float, default=10, help="eV relative to E_F (default 10)")
-    p.add_argument("--sigma", type=float, default=0.05, help="Gaussian smearing in eV (default 0.05)")
-    p.add_argument("--stack", action="store_true", help="stacked areas instead of lines")
-    p.add_argument("--title", default="Element-Resolved Density of States")
+    p.add_argument("--sigma", type=float, default=0.05, help="extra Gaussian smearing in eV (default 0.05; 0 = none)")
+    p.add_argument("--title", default=None, help="small title above the plot (default: none)")
     p.add_argument("--out", help="figure stem (default: <current directory name>_pdos)")
-    add_plot_arguments(p)
+    style.add_arguments(p)
     a = p.parse_args(argv)
     if a.no_plot:
         return 0
-    fig = element_dos_plot(a.vasprun, (a.emin, a.emax), a.sigma, a.stack, a.title)
+    import matplotlib
+    if not a.show:
+        matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
 
-    # === Save figure with current directory name ===
-    stem = a.out or f"{os.path.basename(os.getcwd())}_pdos"
-    for f in save_figure(fig, stem, TOOL_ID, __file__, argv, [a.vasprun], dpi=300):
-        print(f"Saved {f}")
+    stem0 = a.out or f"{os.path.basename(os.getcwd())}_pdos"
+    for name, stem in style.variants(a.style, stem0):
+        with style.use(name):
+            fig, pd = element_dos_plot(a.vasprun, (a.emin, a.emax), a.sigma, a.title)
+            caveats = [f"Energies relative to E_F = {pd.efermi:.4f} eV (vasprun.xml).",
+                       f"Total and element-projected DOS as written by VASP, with an extra Gaussian smearing of {a.sigma} eV.",
+                       "Element projections are inside the PAW spheres; they do not sum to the total DOS.",
+                       "Spin down (if any) is drawn with negative sign."]
+            for f in style.save(fig, stem, TOOL_ID, __file__, argv, [a.vasprun], caveats):
+                print(f"Saved {f}")
     if a.show:
         plt.show()
     return 0

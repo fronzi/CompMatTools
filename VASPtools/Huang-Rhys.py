@@ -798,8 +798,8 @@ class HRPlotter:
             dQ = np.sqrt(2 * result.S_abs * HBAR_Js /
                          (omega_SI * AMU_TO_KG * ANG_TO_M**2)) if result.S_abs else 1.0
 
-        Q_min = -0.3 * dQ
-        Q_max =  1.5 * dQ
+        Q_min = -0.45 * dQ
+        Q_max =  1.75 * dQ
         Q = np.linspace(Q_min, Q_max, n_points)
 
         # GS parabola centred at Q=0, E=0
@@ -809,30 +809,38 @@ class HRPlotter:
         # ES parabola centred at Q=ΔQ, E=ZPL
         E_es = result.ZPL + 0.5 * k * (Q - dQ)**2
 
-        ax.plot(Q, E_gs, color="#2C6FAC", lw=2.5, label="Ground state")
-        ax.plot(Q, E_es, color="#C0392B", lw=2.5, label="Excited state")
+        import matplotlib.patheffects as pe
+        halo = [pe.withStroke(linewidth=2.5, foreground="white")]
+        ax.plot(Q, E_gs, color="#0072B2", label="Ground state")
+        ax.plot(Q, E_es, color="#D55E00", label="Excited state")
 
-        # Transition arrows
-        ax.annotate("", xy=(0, result.E_abs), xytext=(0, 0),
-                    arrowprops=dict(arrowstyle="->", color="#27AE60", lw=1.8))
-        ax.annotate("", xy=(dQ, result.E_em), xytext=(dQ, result.ZPL),
-                    arrowprops=dict(arrowstyle="->", color="#E67E22", lw=1.8))
-        ax.axhline(result.ZPL,  color="gray", ls="--", lw=1, alpha=0.7)
-        ax.axhline(result.E_abs, color="#27AE60", ls=":", lw=1, alpha=0.7)
+        # Vertical transitions: absorption at Q = 0, emission at Q = dQ
+        arrow = dict(arrowstyle="-|>", lw=1.2, shrinkA=0, shrinkB=0, mutation_scale=8)
+        ax.annotate("", xy=(0, result.E_abs), xytext=(0, 0), arrowprops=dict(color="#009E73", **arrow))
+        # emission: from the ES minimum (ZPL) down by E_em, onto the GS surface at Q = dQ
+        ax.annotate("", xy=(dQ, result.ZPL - result.E_em), xytext=(dQ, result.ZPL), arrowprops=dict(color="#E69F00", **arrow))
+        ax.text(0.03 * dQ, 0.5 * result.E_abs, f"$E_\\mathrm{{abs}}$ = {result.E_abs:.3f} eV", color="#009E73",
+                ha="left", va="center", fontsize="small", path_effects=halo)
+        ax.text(dQ * 1.03, result.ZPL - 0.5 * result.E_em,
+                f"$E_\\mathrm{{em}}$ = {result.E_em:.3f} eV", color="#E69F00", ha="left", va="center", fontsize="small",
+                path_effects=halo)
+        # ZPL: horizontal line between the minima, labelled under the line
+        ax.plot([0, dQ], [result.ZPL, result.ZPL], color="#5A5A5A", ls=(0, (4, 3)), lw=0.8)
+        ax.annotate(f"ZPL = {result.ZPL:.3f} eV", xy=(0.5 * dQ, result.ZPL), xytext=(0, -4), textcoords="offset points",
+                    color="#5A5A5A", ha="center", va="top", fontsize="small", path_effects=halo)
+        # Relaxation energies as brackets on the right of each transition
+        if result.E_rel_es:
+            ax.annotate("", xy=(-0.12 * dQ, result.E_abs), xytext=(-0.12 * dQ, result.ZPL),
+                        arrowprops=dict(arrowstyle="<->", lw=0.6, color="#5A5A5A", shrinkA=0, shrinkB=0))
+            ax.text(-0.14 * dQ, 0.5 * (result.E_abs + result.ZPL), f"{result.E_rel_es * 1e3:.0f} meV",
+                    ha="right", va="center", fontsize="x-small", color="#5A5A5A")
 
-        ax.text(Q_min + 0.05*(Q_max-Q_min), result.E_abs + 0.02,
-                f"$E_{{abs}}$ = {result.E_abs:.3f} eV", color="#27AE60", fontsize=9)
-        ax.text(dQ + 0.03*dQ, result.E_em - 0.08,
-                f"$E_{{em}}$ = {result.E_em:.3f} eV", color="#E67E22", fontsize=9)
-        ax.text(Q_min + 0.05*(Q_max-Q_min), result.ZPL - 0.08,
-                f"ZPL = {result.ZPL:.3f} eV", color="gray", fontsize=9)
-
-        ax.set_xlabel(r"Configuration coordinate $Q$  (amu$^{1/2}$·Å)", fontsize=11)
-        ax.set_ylabel("Energy (eV)", fontsize=11)
-        ax.set_title(title, fontsize=12)
-        ax.legend(fontsize=10)
+        ax.set_xlabel(r"Configuration coordinate $Q$  (amu$^{1/2}$·Å)")
+        ax.set_ylabel("Energy (eV)")
+        if title:
+            ax.set_title(title, loc="left", fontsize="small")
+        ax.legend(loc="upper right")
         ax.set_xlim(Q_min, Q_max)
-        plt.tight_layout()
         if show:
             plt.show()
         return ax
@@ -869,16 +877,23 @@ class HRPlotter:
             A += sk * np.exp(-0.5 * ((w_range - wk) / sigma)**2) \
                     / (sigma * np.sqrt(2 * np.pi))
 
-        ax.fill_between(w_range * 1e3, A, alpha=0.4, color="#2C6FAC")
-        ax.plot(w_range * 1e3, A, color="#2C6FAC", lw=1.5)
-        ax.vlines(omega[mask] * 1e3, 0, S[mask], color="#C0392B",
-                  alpha=0.7, linewidth=0.8, label=r"$S_k$")
+        ax.fill_between(w_range * 1e3, A, alpha=0.25, color="#0072B2", lw=0)
+        ax.plot(w_range * 1e3, A, color="#0072B2", label=rf"$S(\hbar\omega)$, $\sigma$ = {sigma_meV:g} meV")
+        ax.set_ylim(bottom=0)
+        ax2 = ax.twinx()
+        ax2.vlines(omega[mask] * 1e3, 0, S[mask], color="#D55E00", alpha=0.8, linewidth=0.8)
+        ax2.plot([], [], color="#D55E00", label=r"partial $S_k$ (right axis)")
+        ax2.set_ylim(0, S[mask].max() * 1.15)
+        ax2.set_ylabel(r"Partial Huang-Rhys factor $S_k$", color="#D55E00")
+        ax2.tick_params(axis="y", colors="#D55E00")
 
-        ax.set_xlabel(r"Phonon energy $\hbar\omega$ (meV)", fontsize=11)
-        ax.set_ylabel(r"$A(\omega)$ = $\Sigma_k S_k\,\delta(\omega - \omega_k)$", fontsize=11)
-        ax.set_title(title, fontsize=12)
-        ax.legend(fontsize=10)
-        plt.tight_layout()
+        ax.set_xlabel(r"Phonon energy $\hbar\omega$ (meV)")
+        ax.set_ylabel(r"$S(\hbar\omega) = \Sigma_k S_k\,\delta(\hbar\omega - \hbar\omega_k)$ (eV$^{-1}$)")
+        if title:
+            ax.set_title(title, loc="left", fontsize="small")
+        h1, l1 = ax.get_legend_handles_labels()
+        h2, l2 = ax2.get_legend_handles_labels()
+        ax.legend(h1 + h2, l1 + l2, loc="upper right")
         if show:
             plt.show()
         return ax
@@ -900,11 +915,10 @@ class HRPlotter:
         S = result.S_modes[mask]
         idx = np.argsort(S)[::-1][:top_n]
 
-        ax.bar(w[idx], S[idx], width=1.5, color="#2C6FAC", alpha=0.8)
-        ax.set_xlabel(r"$\hbar\omega$ (meV)", fontsize=11)
-        ax.set_ylabel(r"$S_k$", fontsize=11)
-        ax.set_title(f"Top-{top_n} partial Huang-Rhys factors", fontsize=12)
-        plt.tight_layout()
+        ax.bar(w[idx], S[idx], width=1.5, color="#0072B2", alpha=0.8)
+        ax.set_xlabel(r"$\hbar\omega$ (meV)")
+        ax.set_ylabel(r"$S_k$")
+        ax.set_title(f"Top-{top_n} partial Huang-Rhys factors")
         if show:
             plt.show()
         return ax
@@ -1148,6 +1162,9 @@ Examples (QE):
     v.add_argument("--omega",         type=float, default=None,
                    help="Effective phonon energy ħω_eff  [eV]")
     v.add_argument("--plot",          action="store_true")
+    v.add_argument("--out", default="huang_rhys", help="figure stem for --plot (default huang_rhys)")
+    v.add_argument("--style", choices=["editorial", "modern", "both"], default="editorial")
+    v.add_argument("--show", action="store_true", help="also open the figures in a window")
     v.add_argument("--json", dest="json_out", metavar="FILE",
                    help="write the results (units in key names), inputs and assumptions to FILE, plus FILE.provenance.json")
 
@@ -1160,6 +1177,9 @@ Examples (QE):
     q.add_argument("--dynmat",        default=None)
     q.add_argument("--omega",         type=float, default=None)
     q.add_argument("--plot",          action="store_true")
+    q.add_argument("--out", default="huang_rhys", help="figure stem for --plot (default huang_rhys)")
+    q.add_argument("--style", choices=["editorial", "modern", "both"], default="editorial")
+    q.add_argument("--show", action="store_true", help="also open the figures in a window")
     q.add_argument("--json", dest="json_out", metavar="FILE",
                    help="write the results (units in key names), inputs and assumptions to FILE, plus FILE.provenance.json")
 
@@ -1210,9 +1230,33 @@ Examples (QE):
         write_summary(args.json_out, "huang_rhys", __file__, results=result_dict(result),
                       inputs=[f for f in inputs if f], assumptions=HR_ASSUMPTIONS, argv=argv)
     if args.plot and HAS_MPL:
-        HRPlotter.configuration_coordinate_diagram(result)
-        if result.S_modes is not None:
-            HRPlotter.spectral_function(result)
+        try:
+            from compmattools import style
+        except ImportError:  # running from a clone without `pip install`, or with an older install
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
+                del sys.modules[_m]
+            from compmattools import style
+        inputs = [f for f in (getattr(args, k, None) for k in (
+            "gs_poscar", "es_poscar", "gs_outcar", "es_outcar", "gs_sp_outcar", "es_sp_outcar", "phonon_outcar",
+            "gs_output", "es_output", "gs_sp_output", "es_sp_output", "dynmat")) if f]
+        cc_caveats = ["One-dimensional configuration-coordinate model with harmonic surfaces of equal curvature, "
+                      "taken from the ground-state relaxation energy; anharmonicity and curvature differences are ignored.",
+                      "dQ from the mass-weighted displacement between the relaxed geometries."]
+        sp_caveats = ["Spectral density of the partial Huang-Rhys factors, Gaussian-broadened; S_k sticks on the right axis.",
+                      "Gamma-point phonons of the supercell; no dispersion."]
+        for name, stem in style.variants(args.style, args.out):
+            with style.use(name):
+                if result.ZPL is not None and result.omega_eff_eV is not None:
+                    fig, ax = style.figure("single", aspect=0.9)
+                    HRPlotter.configuration_coordinate_diagram(result, ax=ax, title="")
+                    style.save(fig, f"{stem}_cc", "huang_rhys", __file__, argv, inputs, cc_caveats)
+                if result.S_modes is not None:
+                    fig, ax = style.figure("onehalf", aspect=0.55)
+                    HRPlotter.spectral_function(result, ax=ax, title="")
+                    style.save(fig, f"{stem}_spectral", "huang_rhys", __file__, argv, inputs, sp_caveats)
+        if args.show:
+            plt.show()
 
 
 main = _cli

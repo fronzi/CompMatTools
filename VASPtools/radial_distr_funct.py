@@ -26,19 +26,21 @@ from pymatgen.core import Element, Structure
 import matplotlib.pyplot as plt
 
 try:
-    from compmattools.provenance import add_plot_arguments, save_figure, write_provenance
+    from compmattools import style
+    from compmattools.provenance import write_provenance
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.provenance import add_plot_arguments, save_figure, write_provenance
+    from compmattools import style
+    from compmattools.provenance import write_provenance
 
 TOOL_ID = "bond_angle_histograms"
 
 
 def anaStruct(poscar, calcDistance=True, calcAngle=True, plot=True, sigma=.05, npts=500, xmin=.9, xmax=2.,
               amin=80., amax=100., cutoff=3.0, centralAtom="Au", ligandAtom="Au", asigma=.5, anpts=200,
-              outdir=".", show=False, argv=None):
+              outdir=".", show=False, argv=None, style_choice="editorial"):
     """ main program """
 
     # load data
@@ -54,15 +56,20 @@ def anaStruct(poscar, calcDistance=True, calcAngle=True, plot=True, sigma=.05, n
         write_provenance(outdir / "anaDistances.dat", TOOL_ID, __file__, argv, [poscar])
 
         if plot:
-            fig = plt.figure()
-            for bond, h in data.items():
-                plt.plot(x, h, label=bond)
-            plt.xlabel(r"distance   /   $\AA$")
-            plt.ylabel("Histogram (Gaussian-broadened counts per $\\AA$)")
-            plt.grid()
-            plt.legend()
-            plt.title("Histogram of distances")
-            save_figure(fig, outdir / "anaDistances", TOOL_ID, __file__, argv, [poscar])
+            caveats = [f"Sum of normalised Gaussians (sigma = {sigma} A) at each interatomic distance <= {xmax} A, "
+                       "per element pair; units are pairs per Angstrom. Not a radial distribution function g(r).",
+                       "Minimum-image distances: pairs beyond half the cell length are missed in small cells."]
+            for name, stem in style.variants(style_choice, outdir / "anaDistances"):
+                with style.use(name):
+                    fig, ax = style.figure("single", aspect=0.7)
+                    for bond, h in data.items():
+                        ax.plot(x, h, label=bond)
+                    ax.set_xlabel(r"Interatomic distance ($\mathrm{\AA}$)")
+                    ax.set_ylabel(r"Pairs per $\mathrm{\AA}$ (broadened)")
+                    ax.set_xlim(xmin, xmax)
+                    ax.set_ylim(bottom=0)
+                    ax.legend(loc="upper left")
+                    style.save(fig, stem, TOOL_ID, __file__, argv, [poscar], caveats)
             if show:
                 plt.show()
 
@@ -73,14 +80,20 @@ def anaStruct(poscar, calcDistance=True, calcAngle=True, plot=True, sigma=.05, n
         write_provenance(outdir / "anaAngles.dat", TOOL_ID, __file__, argv, [poscar])
 
         if plot:
-            fig = plt.figure()
-            plt.plot(x, h, "k-")
-            plt.xlabel("Angle   /   degree")
-            plt.ylabel("Histogram (Gaussian-broadened counts per degree)")
-            plt.grid()
-            plt.title("Histogram of angles %s-%s-%s" % (ligandAtom,
-                                                        centralAtom, ligandAtom))
-            save_figure(fig, outdir / "anaAngles", TOOL_ID, __file__, argv, [poscar])
+            caveats = [f"{ligandAtom}-{centralAtom}-{ligandAtom} angles for ligands within {cutoff} A of each central atom, "
+                       f"broadened with Gaussians of sigma = {asigma} degrees; units are angles per degree."]
+            for name, stem in style.variants(style_choice, outdir / "anaAngles"):
+                with style.use(name):
+                    fig, ax = style.figure("single", aspect=0.7)
+                    ax.plot(x, h, color=style.INK)
+                    ax.fill_between(x, 0, h, color=style.FILL, lw=0)
+                    ax.set_xlabel("Bond angle (degrees)")
+                    ax.set_ylabel("Angles per degree (broadened)")
+                    ax.set_xlim(amin, amax)
+                    ax.set_ylim(bottom=0)
+                    ax.set_title(f"{ligandAtom}–{centralAtom}–{ligandAtom}, cutoff {cutoff} Å", loc="left",
+                                 fontsize="small", color=style.MUTED)
+                    style.save(fig, stem, TOOL_ID, __file__, argv, [poscar], caveats)
             if show:
                 plt.show()
 
@@ -236,12 +249,15 @@ def main(argv=None):
     p.add_argument("--asigma", type=float, default=.5, help="Gaussian width for angles, degrees (default 0.5)")
     p.add_argument("--anpts", type=int, default=200)
     p.add_argument("--outdir", default=".", help="where to write the .dat files and figures")
-    add_plot_arguments(p)
+    style.add_arguments(p)
     a = p.parse_args(argv)
+    if not a.show:
+        import matplotlib
+        matplotlib.use("Agg")
     anaStruct(a.poscar, calcDistance=not a.no_distances, calcAngle=a.angles, plot=not a.no_plot,
               sigma=a.sigma, npts=a.npts, xmin=a.xmin, xmax=a.xmax, amin=a.amin, amax=a.amax,
               cutoff=a.cutoff, centralAtom=a.central, ligandAtom=a.ligand, asigma=a.asigma, anpts=a.anpts,
-              outdir=a.outdir, show=a.show, argv=argv)
+              outdir=a.outdir, show=a.show, argv=argv, style_choice=a.style)
     return 0
 
 

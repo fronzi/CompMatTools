@@ -23,12 +23,12 @@ from sklearn.preprocessing import StandardScaler
 import matplotlib.pyplot as plt
 
 try:
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import style
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import style
 
 TOOL_ID = "umap_projection"
 
@@ -52,7 +52,7 @@ def main(argv=None):
                    help="class labels, mapped to 0, 1, 2, ... in this order")
     p.add_argument("--seed", type=int, default=42, help="UMAP random_state (default 42)")
     p.add_argument("--out", default="umap", help="figure stem (PDF and PNG)")
-    add_plot_arguments(p)
+    style.add_arguments(p)
     a = p.parse_args(argv)
 
     umap_test = pd.read_csv(a.csv)
@@ -65,14 +65,21 @@ def main(argv=None):
     if a.no_plot:
         return 0
 
-    fig = plt.figure(figsize=(16,8))
-    plt.title(f"UMAP plot of {a.target}")
-    ####   for discrete values
-    classes = umap_test[a.target].replace({c: str(i) for i, c in enumerate(a.classes)})
-    plt.scatter(x=embedding[:,0],y=embedding[:,1],c=classes.astype(int),cmap='Spectral', s=5)
-    plt.xlabel("UMAP 1 (dimensionless)")
-    plt.ylabel("UMAP 2 (dimensionless)")
-    save_figure(fig, a.out, TOOL_ID, __file__, argv, [a.csv])
+    classes = umap_test[a.target].replace({c: str(i) for i, c in enumerate(a.classes)}).astype(int)
+    caveats = [f"UMAP of the first {a.n_features} standardised feature columns of {a.csv} (random_state {a.seed}); "
+               "axes are dimensionless and distances between clusters are not quantitative.",
+               f"Colours: classes of column {a.target}: " + ", ".join(a.classes) + "."]
+    for name, stem in style.variants(a.style, a.out):
+        with style.use(name):
+            fig, ax = style.figure("onehalf", aspect=0.7)
+            for i, c in enumerate(a.classes):
+                m = (classes == i).values
+                ax.scatter(embedding[m, 0], embedding[m, 1], s=4, alpha=0.75, lw=0,
+                           color=style.PALETTE[i % len(style.PALETTE)], label=f"{c} (n = {m.sum()})")
+            ax.set_xlabel("UMAP 1")
+            ax.set_ylabel("UMAP 2")
+            ax.legend(title=a.target, markerscale=3, loc="best")
+            style.save(fig, stem, TOOL_ID, __file__, argv, [a.csv], caveats)
     if a.show:
         plt.show()
     return 0

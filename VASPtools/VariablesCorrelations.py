@@ -19,12 +19,12 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_squared_error, r2_score
 
 try:
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import style
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import style
 
 TOOL_ID = "variables_correlations"
 
@@ -59,7 +59,9 @@ def main(argv=None):
     p.add_argument("--outdir", default=".")
     p.add_argument("--seed", type=int, default=None,
                    help="random_state of the forest (default None: not reproducible, as in the original)")
-    add_plot_arguments(p)
+    p.add_argument("--style", choices=list(style.STYLES), default="editorial")
+    p.add_argument("--no-plot", action="store_true")
+    p.add_argument("--show", action="store_true")
     a = p.parse_args(argv)
     out = Path(a.outdir)
     elements_to_include = a.elements
@@ -76,51 +78,47 @@ def main(argv=None):
     print(correlation_matrix)
     if a.no_plot:
         return 0
-    save = lambda fig, name, dpi: save_figure(fig, out / name, TOOL_ID, __file__, argv, [a.csv], dpi=dpi)
+    caveats = ["The element 'fraction' counts substring occurrences in the formula string divided by its length; "
+               "it is not a stoichiometric fraction.",
+               f"Random forest (seed {a.seed}) on an 80/20 split: test MSE = {mse:.4g} GPa^2, R2 = {r2:.3f}."]
+    save = lambda fig, name, dpi: style.save(fig, out / name, TOOL_ID, __file__, argv, [a.csv], caveats, dpi=dpi)
+    _ctx = style.use(a.style)
+    _ctx.__enter__()
 
     # Visualize the distribution of bulk modulus
-    fig = plt.figure(figsize=(8, 7))
+    fig = plt.figure(figsize=(style.WIDTH_IN['single'], 2.8))
     sns.histplot(df[a.target], bins=10, kde=True)
-    plt.xlabel('Bulk Modulus (GPa)', fontsize=18)
-    plt.ylabel('Count', fontsize=18)
-    plt.tick_params(axis='both', which='major', labelsize=14)
-    plt.tick_params(axis='both', which='minor', labelsize=14)
-    plt.tight_layout()
+    plt.xlabel('Bulk Modulus (GPa)')
+    plt.ylabel('Count')
     save(fig, 'BulkModDist', 600)
 
     # Explore the relationship between elements and bulk modulus
-    fig = plt.figure(figsize=(8, 8))
+    fig = plt.figure(figsize=(style.WIDTH_IN['single'], 3.0))
     for element in elements_to_include:
         sns.scatterplot(x=element, y=a.target, data=df, label=element)
-    plt.xlabel('Element "fraction" (see caveat; dimensionless)', fontsize=18)
-    plt.ylabel('Bulk Modulus (GPa)', fontsize=18)
-    plt.tick_params(axis='both', which='major', labelsize=14)
-    plt.tick_params(axis='both', which='minor', labelsize=14)
-    plt.legend(loc='upper center', ncol=4, fontsize=14)
-    plt.tight_layout()
+    plt.xlabel('Element "fraction" (see caveat; dimensionless)')
+    plt.ylabel('Bulk Modulus (GPa)')
+    plt.legend(loc='upper center', ncol=4, fontsize='x-small')
     save(fig, 'ConcSpaceGroup', 600)
 
     # Visualize Feature Importance
     feature_importance_df = pd.DataFrame({'Element': elements_to_include, 'Importance': rf.feature_importances_})
     feature_importance_df.sort_values('Importance', ascending=False, inplace=True)
 
-    fig = plt.figure(figsize=(6, 4))
+    fig = plt.figure(figsize=(style.WIDTH_IN['single'], 2.4))
     sns.barplot(x='Importance', y='Element', data=feature_importance_df)
     plt.xlabel('Feature Importance')
     plt.ylabel('Element')
-    plt.title('Feature Importance - Random Forest')
-    plt.tight_layout()
     save(fig, 'ML', 300)
 
     # Explore the relationship between space group and bulk modulus
-    fig = plt.figure(figsize=(8, 7))
+    fig = plt.figure(figsize=(style.WIDTH_IN['single'], 2.8))
     sns.boxplot(x=a.group_col, y=a.target, data=df)
-    plt.xlabel('Space Group', fontsize=20)
-    plt.ylabel('Bulk Modulus (GPa)', fontsize=20)
+    plt.xlabel('Space Group')
+    plt.ylabel('Bulk Modulus (GPa)')
     plt.xticks(rotation='vertical')
-    plt.yticks(fontsize=14)
-    plt.tight_layout()
-    save(fig, 'Correlations', 900)
+    save(fig, 'Correlations', 600)
+    _ctx.__exit__(None, None, None)
     if a.show:
         plt.show()
     return 0

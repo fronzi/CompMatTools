@@ -15,12 +15,14 @@ from pathlib import Path
 import numpy as np
 
 try:
-    from compmattools.provenance import add_json_argument, save_figure, write_summary
+    from compmattools import style
+    from compmattools.provenance import add_json_argument, write_summary
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.provenance import add_json_argument, save_figure, write_summary
+    from compmattools import style
+    from compmattools.provenance import add_json_argument, write_summary
 
 TOOL_ID = "freysoldt_nv"
 
@@ -165,18 +167,23 @@ def main(argv=None):
                    help="static dielectric constant (the original script used 5.7 for diamond)")
     p.add_argument("--out", default="freysoldt_correction_NVm", help="figure stem (default freysoldt_correction_NVm)")
     p.add_argument("--no-plot", action="store_true", help="do not save the correction plot")
+    p.add_argument("--style", choices=list(style.STYLES), default="editorial")
     add_json_argument(p)
     a = p.parse_args(argv)
 
     import matplotlib
     matplotlib.use("Agg")
 
-    results, fig = transition_level(a.bulk, a.neutral, a.charged, a.dielectric)
+    with style.use(a.style):  # doped draws the figure; the shared rc settings apply to it
+        results, fig = transition_level(a.bulk, a.neutral, a.charged, a.dielectric)
     inputs = [f"{a.bulk}/vasprun.xml", f"{a.neutral}/vasprun.xml", f"{a.charged}/vasprun.xml",
               f"{a.bulk}/LOCPOT", f"{a.charged}/LOCPOT"]
     outputs = []
     if fig is not None and not a.no_plot:
-        outputs = save_figure(fig, a.out, TOOL_ID, __file__, argv, inputs, dpi=150)
+        with style.use(a.style):
+            outputs = style.save(fig, a.out, TOOL_ID, __file__, argv, inputs,
+                                 ["Planar-averaged electrostatic potential difference and FNV alignment as drawn by doped.",
+                                  f"Isotropic dielectric constant {a.dielectric}; charge state -1 only."] + ASSUMPTIONS)
     if a.json_out:
         write_summary(a.json_out, TOOL_ID, __file__, results=results, inputs=inputs,
                       assumptions=ASSUMPTIONS, argv=argv, outputs=outputs)

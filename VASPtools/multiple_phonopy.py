@@ -14,26 +14,18 @@ import numpy as np
 import yaml
 
 try:
-    from compmattools.provenance import add_json_argument, save_figure, write_summary
+    from compmattools import style
+    from compmattools.provenance import add_json_argument, write_summary
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.provenance import add_json_argument, save_figure, write_summary
+    from compmattools import style
+    from compmattools.provenance import add_json_argument, write_summary
 
 TOOL_ID = "phonopy_thermal_compare"
 
-# -----------------------------
-# Plot style (clean, Phonopy-like)
-# -----------------------------
-STYLE = {
-    "font.family": "serif",
-    "font.size": 11,
-    "axes.linewidth": 1.1,
-    "figure.dpi": 120,
-}
-COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e"]
-LINESTYLES = ["-", "--", "-.", ":", (0, (3, 1, 1, 1))]
+LINESTYLES = ["-", (0, (4, 1.6)), (0, (1.2, 1.4)), (0, (5, 1.5, 1.2, 1.5)), (0, (3, 1, 1, 1))]
 
 
 # -----------------------------
@@ -65,46 +57,26 @@ def values_at(T, arrays, temperatures):
     return out
 
 
-def plot_phases(phases, out, argv=None, show=False):
-    import matplotlib
-    if not show:
-        matplotlib.use("Agg")   # HPC-safe
-    import matplotlib.pyplot as plt
-
-    plt.rcParams.update(STYLE)
-    # -----------------------------
-    # Figure (Phonopy layout)
-    # -----------------------------
-    fig, axes = plt.subplots(2, 2, figsize=(9, 7), sharex=True)
+def plot_phases(phases):
+    """2x2 panel: F, S, Cv, E versus T, one colour and dash pattern per phase."""
+    fig, axes = style.figure("double", aspect=0.62, nrows=2, ncols=2, sharex=True)
     (axF, axS), (axCv, axE) = axes
-
     for k, (label, (T, F, S, Cv, E)) in enumerate(phases.items()):
-        c, ls = COLORS[k % len(COLORS)], LINESTYLES[k % len(LINESTYLES)]
-        axF.plot(T, F,  color=c, linestyle=ls, linewidth=2.0, label=label)
-        axS.plot(T, S,  color=c, linestyle=ls, linewidth=2.0)
-        axCv.plot(T, Cv, color=c, linestyle=ls, linewidth=2.0)
-        axE.plot(T, E,  color=c, linestyle=ls, linewidth=2.0)
-
-    # -----------------------------
-    # Labels
-    # -----------------------------
-    axF.set_ylabel("Free energy (kJ/mol)")
-    axS.set_ylabel("Entropy (J/K/mol)")
-    axCv.set_ylabel("Heat capacity (J/K/mol)")
-    axE.set_ylabel("Energy (kJ/mol)")
-    axCv.set_xlabel("Temperature (K)")
-    axE.set_xlabel("Temperature (K)")
-
-    # -----------------------------
-    # Aesthetics
-    # -----------------------------
-    for ax in axes.flatten():
-        ax.grid(True, linestyle=":", linewidth=0.6, alpha=0.7)
+        c, ls = style.PALETTE[k % len(style.PALETTE)], LINESTYLES[k % len(LINESTYLES)]
+        axF.plot(T, F, color=c, ls=ls, label=label)
+        axS.plot(T, S, color=c, ls=ls)
+        axCv.plot(T, Cv, color=c, ls=ls)
+        axE.plot(T, E, color=c, ls=ls)
+    axF.set_ylabel(r"Free energy $F$ (kJ mol$^{-1}$)")
+    axS.set_ylabel(r"Entropy $S$ (J K$^{-1}$ mol$^{-1}$)")
+    axCv.set_ylabel(r"Heat capacity $C_V$ (J K$^{-1}$ mol$^{-1}$)")
+    axE.set_ylabel(r"Energy $E$ (kJ mol$^{-1}$)")
+    for ax in (axCv, axE):
+        ax.set_xlabel("Temperature (K)")
+    for ax, lab in zip(axes.flat, "abcd"):
         ax.set_xlim(left=0)
-
-    axF.legend(loc="best", fontsize=10)
-    plt.tight_layout()
-    plt.subplots_adjust(hspace=0.18, wspace=0.25)
+        style.panel_label(ax, f"({lab})", "upper left" if lab != "a" else "lower left")
+    axF.legend(loc="upper right" if len(phases) < 6 else "best", fontsize="x-small")
     return fig
 
 
@@ -121,8 +93,7 @@ def main(argv=None):
     p.add_argument("--out", default="phonopy_thermal_properties", help="figure stem (PDF and PNG)")
     p.add_argument("--at-T", nargs="+", type=float, default=[300.0], metavar="K",
                    help="temperatures reported in the JSON summary (default 300)")
-    p.add_argument("--no-plot", action="store_true")
-    p.add_argument("--show", action="store_true")
+    style.add_arguments(p)
     add_json_argument(p)
     a = p.parse_args(argv)
     labels = a.labels or a.dirs
@@ -148,11 +119,17 @@ def main(argv=None):
 
     outputs = []
     if phases and not a.no_plot:
-        fig = plot_phases(phases, a.out, argv, show=a.show)
-        outputs = save_figure(fig, a.out, TOOL_ID, __file__, argv, inputs, dpi=300)
+        import matplotlib
+        if not a.show:
+            matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        for name, stem in style.variants(a.style, a.out):
+            with style.use(name):
+                fig = plot_phases(phases)
+                outputs += style.save(fig, stem, TOOL_ID, __file__, argv, inputs, ASSUMPTIONS)
         print(f"Saved {', '.join(str(o) for o in outputs)}")
         if a.show:
-            import matplotlib.pyplot as plt
             plt.show()
     if a.json_out:
         write_summary(a.json_out, TOOL_ID, __file__, results=results, inputs=inputs,

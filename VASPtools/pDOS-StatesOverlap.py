@@ -18,21 +18,23 @@ import sys
 from pathlib import Path
 from pymatgen.io.vasp import Vasprun
 from pymatgen.electronic_structure.core import OrbitalType
-from pymatgen.electronic_structure.plotter import DosPlotter
-from matplotlib.ticker import FormatStrFormatter
 import matplotlib.pyplot as plt
 import itertools
 import csv
 import traceback
 
+import numpy as np
+
 try:
-    from compmattools.compat import plot_axes, simpson
+    from compmattools import plotting, style
+    from compmattools.compat import simpson
     from compmattools.provenance import write_provenance
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.compat import plot_axes, simpson
+    from compmattools import plotting, style
+    from compmattools.compat import simpson
     from compmattools.provenance import write_provenance
 
 TOOL_ID = "pdos_states_overlap"
@@ -109,163 +111,64 @@ def calculate_all_overlaps(cdos, e_min=-6, e_max=6):
 
 
 
-def plot_version1(v, path, e_min=-6, e_max=6):
-    """Element- and orbital-resolved pDOS per atom -> Element_spd_dos_normalized.png"""
+def _per_atom_curves(cdos, resolved):
+    """{label: [nspin, ne] per-atom densities} for elements ('element') or element-orbital ('spd')."""
+    composition = cdos.structure.composition
+    curves = {}
+    for element in composition.elements:
+        el = str(element)
+        n = composition[el]
+        if resolved == "spd":
+            for orbital_type, d in cdos.get_element_spd_dos(el).items():
+                if orbital_type in (OrbitalType.s, OrbitalType.p, OrbitalType.d):
+                    curves[f"{el} {orbital_type.name}"] = np.array([d.densities[s] for s in d.densities]) / n
+        else:
+            d = cdos.get_element_dos()[element]
+            curves[el] = np.array([d.densities[s] for s in d.densities]) / n
+    return curves
+
+
+def _plot_per_atom(cdos, resolved, save_path, vasprun_path, e_min=-6, e_max=6, style_name="editorial"):
+    """Per-atom pDOS between e_min and e_max (eV from E_F), y-limit = largest value in the window."""
+    curves = _per_atom_curves(cdos, resolved)
+    if not curves:
+        raise ValueError(f"no projected DOS in {vasprun_path} (needs LORBIT >= 10)")
+    energies = np.asarray(cdos.energies)
+    win = (energies - cdos.efermi >= e_min) & (energies - cdos.efermi <= e_max)
+    max_pDOS = max(float(np.abs(c[:, win]).max()) for c in curves.values()) if curves else 1.0
+    with style.use(style_name):
+        fig, ax = style.figure("single", aspect=0.78)
+        plotting.dos(ax, energies, None, curves, reference=cdos.efermi, window=(e_min, e_max), max_lines=12)
+        if len(next(iter(curves.values()))) == 1:
+            ax.set_ylim(0, 1.05 * max_pDOS)
+        ax.set_ylabel("pDOS per atom (states/eV/atom)")
+        ax.legend(loc="upper right", ncol=2 if len(curves) > 4 else 1, fontsize="x-small")
+        stem = os.path.splitext(save_path)[0]
+        caveats = ["Element (or element and l) projected DOS divided by the number of atoms of that element.",
+                   "Energies relative to E_F from vasprun.xml; projections inside the PAW spheres.",
+                   "Spin down (if any) drawn with negative sign."]
+        style.save(fig, stem, TOOL_ID, __file__, None, [vasprun_path], caveats, dpi=600)
+        plt.close(fig)
+
+
+def plot_version1(v, path, e_min=-6, e_max=6, style_name="editorial"):
+    """Element- and orbital-resolved pDOS per atom -> Element_spd_dos_normalized.pdf/.png"""
     try:
-        # Read the VASP output
         v = Vasprun(path + '/vasprun.xml')
-      
-
-        # Get the complete density of states
-        cdos = v.complete_dos
-
-        # Get the composition of the structure
-        composition = cdos.structure.composition
-
-        # Extract the list of elements in the structure
-        elements = composition.elements
-
-        # Initialize the DosPlotter
-        plotter = DosPlotter()
-
-        # Initialize variable to keep track of the maximum pDOS value
-        max_pDOS = 0
-
-        # Define a list of elements you want to plot; leave it empty to plot all elements
-        selected_elements = []  # Add the elements you want to plot here
-
-        # Loop through each element and add its normalized s, p, d DOS to the plotter
-        for element in elements:
-            element_symbol = str(element)
-            
-            # Check if the element is in the selected list or if all elements should be plotted
-            if not selected_elements or element_symbol in selected_elements:
-                element_spd = cdos.get_element_spd_dos(element_symbol)
-                num_atoms = composition[element_symbol]
-                
-                for orbital_type in [OrbitalType.s, OrbitalType.p, OrbitalType.d]:
-                    if orbital_type in element_spd:
-                        densities = element_spd[orbital_type].densities
-                        energies = element_spd[orbital_type].energies - cdos.efermi
-                        
-                        for spin in densities.keys():
-                            densities[spin] /= num_atoms
-                            
-                            filtered_densities = [density for energy, density in zip(energies, densities[spin]) if e_min <= energy <= e_max]
-                            
-                            if filtered_densities:
-                                max_pDOS = max(max_pDOS, max(filtered_densities))
-                        
-                        plotter.add_dos(f"{element_symbol} {orbital_type.name}", element_spd[orbital_type])
-
-        # # Generate the plot
-        # plt = plotter.get_plot(xlim=[e_min, e_max], ylim=[0, max_pDOS])
-        # Generate the plot
-        ax = plot_axes(plotter.get_plot(xlim=[e_min, e_max], ylim=[0, max_pDOS]))
-        plot_obj = ax.figure
-
-        # Modify tick size and labels
-        ax.tick_params(axis='both', which='major', labelsize=30)
-        ax.tick_params(axis='both', which='minor', labelsize=16)
-        ax.xaxis.set_major_formatter(FormatStrFormatter('%.1f'))
-        ax.set_xlabel('Energy (eV)', fontsize=30)
-        ax.set_ylabel('pDOS (arb units)', fontsize=30)
-        ax.legend(loc='upper right', fontsize=26)
-
-        # Change the thickness of the plot box
-        for spine in ['top', 'bottom', 'left', 'right']:
-            ax.spines[spine].set_linewidth(1)
-
-        ax.grid(True)
-        plot_obj.tight_layout()
-        # directory = os.path.dirname(vasprun_path)
- # Instead of directory, use the path
-        save_path = os.path.join(path, 'Element_spd_dos_normalized.png')
-        plot_obj.savefig(save_path, dpi=600)
-        write_provenance(save_path, TOOL_ID, __file__, None, [os.path.join(path, 'vasprun.xml')])
-        plt.close(plot_obj)
-
-        
+        _plot_per_atom(v.complete_dos, "spd", os.path.join(path, 'Element_spd_dos_normalized.png'),
+                       os.path.join(path, 'vasprun.xml'), e_min, e_max, style_name)
     except Exception as e:
         print(f"An error occurred in directory {path}: {e}")
 
-def plot_version2(vasprun_path, e_min=-6, e_max=6):
-    """Element-resolved pDOS per atom -> Element_dos_normalized.png"""
+
+def plot_version2(vasprun_path, e_min=-6, e_max=6, style_name="editorial"):
+    """Element-resolved pDOS per atom -> Element_dos_normalized.pdf/.png"""
     v = Vasprun(vasprun_path)
-    
-    
-  # Get the complete density of states
-    cdos = v.complete_dos
-
-  
-
-    # Get the composition of the structure
-    composition = cdos.structure.composition
-
-    # Extract the list of elements in the structure
-    elements = composition.elements
-
-    # Initialize the DosPlotter
-    plotter = DosPlotter()
-
-    # Initialize variable to keep track of the maximum pDOS value
-    max_pDOS = 0
-
-    # Define a list of elements you want to plot; leave it empty to plot all elements
-    selected_elements = []  # Add the elements you want to plot here
-
-    # Loop through each element and add its normalized DOS to the plotter
-    for element in elements:
-        element_symbol = str(element)
-        
-        # Check if the element is in the selected list or if all elements should be plotted
-        if not selected_elements or element_symbol in selected_elements:
-            element_dos = cdos.get_element_dos()[element]
-            num_atoms = composition[element_symbol]
-            
-            # Normalize the DOS by the number of atoms of the element
-            densities = element_dos.densities
-            energies = element_dos.energies - cdos.efermi  # Shift by Fermi energy
-            
-            for spin in densities.keys():
-                densities[spin] /= num_atoms
-                
-                # Filter densities based on energy limits
-                filtered_densities = [density for energy, density in zip(energies, densities[spin]) if e_min <= energy <= e_max]
-                
-                if filtered_densities:
-                    max_pDOS = max(max_pDOS, max(filtered_densities))  # Update max_pDOS
-            
-            plotter.add_dos(f"{element_symbol}", element_dos)
-
-    directory = os.path.dirname(vasprun_path)  # Extract the directory from the vasprun_path
-    # Generate the plot
-    ax = plot_axes(plotter.get_plot(xlim=[e_min, e_max], ylim=[0, max_pDOS]))
-    plot_obj = ax.figure
-
-     # Apply your matplotlib customizations
-    ax.tick_params(axis='both', which='major', labelsize=30)
-    ax.tick_params(axis='both', which='minor', labelsize=16)
-    ax.xaxis.set_major_formatter(FormatStrFormatter('%.1f'))
-    ax.set_xlabel('Energy (eV)', fontsize=30)
-    ax.set_ylabel('pDOS (arb units)', fontsize=30)
+    _plot_per_atom(v.complete_dos, "element", os.path.join(os.path.dirname(vasprun_path), 'Element_dos_normalized.png'),
+                   vasprun_path, e_min, e_max, style_name)
 
 
-    # Change the thickness of the plot box
-    for spine in ['top', 'bottom', 'left', 'right']:
-        ax.spines[spine].set_linewidth(1)
-    
-    ax.grid(True)
-    plot_obj.tight_layout()
-
-  # Save the figure
-    save_path = os.path.join(directory, 'Element_dos_normalized.png')
-    plot_obj.savefig(save_path, dpi=600)
-    write_provenance(save_path, TOOL_ID, __file__, None, [vasprun_path])
-    plt.close(plot_obj)
-
-
-def generate_plot(path, e_min=-6, e_max=6):
+def generate_plot(path, e_min=-6, e_max=6, style_name="editorial"):
     try:
         # Print the exact path we are trying to read
         vasprun_path = os.path.join(path, 'vasprun.xml')
@@ -278,8 +181,8 @@ def generate_plot(path, e_min=-6, e_max=6):
         cdos = v.complete_dos
 
         # Generate different versions of the plot
-        plot_version1(v, path, e_min, e_max)
-        plot_version2(vasprun_path, e_min, e_max)
+        plot_version1(v, path, e_min, e_max, style_name)
+        plot_version2(vasprun_path, e_min, e_max, style_name)
         overlaps = calculate_all_overlaps(cdos, e_min, e_max)
 
         if overlaps:  # Check if there's any overlap data
@@ -303,13 +206,13 @@ def generate_plot(path, e_min=-6, e_max=6):
         
         
         
-def crawl_directory(root_path, dos_subdir='dos', e_min=-6, e_max=6):
+def crawl_directory(root_path, dos_subdir='dos', e_min=-6, e_max=6, style_name='editorial'):
     found = 0
     for root, dirs, files in os.walk(root_path):
         if dos_subdir in dirs:
             dos_path = os.path.join(root, dos_subdir)
             print(f"Generating plot for {dos_path}")
-            generate_plot(dos_path, e_min, e_max)
+            generate_plot(dos_path, e_min, e_max, style_name)
             found += 1
     return found
 
@@ -320,8 +223,11 @@ def main(argv=None):
     p.add_argument("--dos-subdir", default="dos", help="name of the sub-folder holding vasprun.xml (default dos)")
     p.add_argument("--emin", type=float, default=-6, help="eV relative to E_F (default -6)")
     p.add_argument("--emax", type=float, default=6, help="eV relative to E_F (default 6)")
+    p.add_argument("--style", choices=list(style.STYLES), default="editorial", help="figure style (default editorial)")
     a = p.parse_args(argv)
-    found = crawl_directory(a.root, a.dos_subdir, a.emin, a.emax)
+    import matplotlib
+    matplotlib.use("Agg")
+    found = crawl_directory(a.root, a.dos_subdir, a.emin, a.emax, a.style)
     if not found:
         print(f"No '{a.dos_subdir}' sub-folder found below {a.root}")
         return 1

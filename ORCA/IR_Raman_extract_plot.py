@@ -234,9 +234,12 @@ def plot_spectra(
 # CLI entry point
 # ---------------------------------------------------------------------------
 
-def main():
+def main(argv=None):
+    """Since December 2026 the plot is made by multicode/vibrational_spectrum.py (shared style,
+    PDF + PNG, caveats, --json). This entry point keeps the old options."""
     parser = argparse.ArgumentParser(
-        description='Plot IR and Raman spectra from an ORCA output file.'
+        description='Plot IR and Raman spectra from an ORCA output file '
+                    '(same as: compmattools run vibrational_spectrum -- FILE --code orca).'
     )
     parser.add_argument('orca_file',
                         help='Path to ORCA .out or .log file')
@@ -247,30 +250,30 @@ def main():
     parser.add_argument('--xmax', type=float, default=None,
                         help='Upper x-axis bound in cm**-1 (auto if omitted)')
     parser.add_argument('--out', type=str, default=None,
-                        help='Save figure to file, e.g. spectra.png')
-    args = parser.parse_args()
+                        help='figure file or stem, e.g. spectra.png (default: <file stem>_spectra); PDF and PNG are written')
+    parser.add_argument('--style', choices=['editorial', 'modern', 'both'], default='editorial')
+    parser.add_argument('--show', action='store_true', help='also open the figure in a window')
+    parser.add_argument('--json', dest='json_out', metavar='FILE', help='machine-readable summary')
+    args = parser.parse_args(argv)
 
     if not os.path.isfile(args.orca_file):
         sys.exit(f"[ERROR] File not found: {args.orca_file}")
 
-    print(f"Parsing: {args.orca_file}")
-    f_ir, ir_int, f_ram, ram_act = parse_orca_spectrum(args.orca_file)
+    try:
+        import compmattools
+    except ImportError:  # running from a clone without `pip install`
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import compmattools
 
-    print(f"  IR modes  : {len(f_ir)}"
-          + (f"  (freq range {f_ir.min():.1f}–{f_ir.max():.1f} cm**-1)" if len(f_ir) else ""))
-    print(f"  Raman modes: {len(f_ram)}"
-          + (f"  (freq range {f_ram.min():.1f}–{f_ram.max():.1f} cm**-1)" if len(f_ram) else ""))
-
-    mol   = extract_title(args.orca_file)
-    title = f'IR & Raman Spectra — {mol}  (ORCA, Lorentzian)'
-
-    plot_spectra(
-        f_ir, ir_int, f_ram, ram_act,
-        title=title, fwhm=args.fwhm,
-        xmin=args.xmin, xmax=args.xmax,
-        outfile=args.out,
-    )
+    out = args.out or os.path.splitext(os.path.basename(args.orca_file))[0] + "_spectra"
+    forward = [args.orca_file, "--code", "orca", "--fwhm", str(args.fwhm), "--out", out, "--style", args.style]
+    for flag, val in (("--xmin", args.xmin), ("--xmax", args.xmax), ("--json", args.json_out)):
+        if val is not None:
+            forward += [flag, str(val)]
+    if args.show:
+        forward.append("--show")
+    return compmattools.load_tool("vibrational_spectrum").main(forward)
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

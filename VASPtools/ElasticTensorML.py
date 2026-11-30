@@ -15,12 +15,12 @@ from pathlib import Path
 import numpy as np
 
 try:
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import style
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import style
 
 TOOL_ID = "elastic_tensor_ml"
 
@@ -91,7 +91,7 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=1, help="random_state of the split and the forest (default 1)")
     p.add_argument("--n-estimators", type=int, default=50)
     p.add_argument("--out", default="rf_regression_residuals", help="figure stem (PDF and PNG)")
-    add_plot_arguments(p)
+    style.add_arguments(p)
     a = p.parse_args(argv)
 
     df = featurise()
@@ -108,15 +108,21 @@ def main(argv=None):
     # Visualize the residuals
     import matplotlib.pyplot as plt
 
-    fig, ax = plt.subplots()
+    caveats = [f"Random forest ({a.n_estimators} trees, seed {a.seed}) on the matminer elastic-tensor dataset, "
+               f"single {1 - a.test_size:.0%}/{a.test_size:.0%} split; no cross-validation.",
+               f"Train RMSE {m['train_RMSE_GPa']:.2f} GPa, test RMSE {m['test_RMSE_GPa']:.2f} GPa, test R2 {m['test_R2']:.3f}.",
+               "Histograms normalised to probability per bin."]
     bins = np.linspace(min(res_train.min(), res_test.min()), max(res_train.max(), res_test.max()), 40)
-    for r, label, color in ((res_train, "train", "blue"), (res_test, "test", "red")):
-        ax.hist(r, bins=bins, weights=np.full(len(r), 1 / len(r)), alpha=0.5, label=label, color=color)
-    ax.set_xlabel("Bulk modulus prediction residual (GPa)")
-    ax.set_ylabel("Probability")
-    ax.set_title("Random forest regression residuals")
-    ax.legend()
-    save_figure(fig, a.out, TOOL_ID, __file__, argv, [], dpi=300)
+    for name, stem in style.variants(a.style, a.out):
+        with style.use(name):
+            fig, ax = style.figure("single", aspect=0.72)
+            for r, label, color in ((res_train, "train", style.BLUE), (res_test, "test", style.VERMILLION)):
+                ax.hist(r, bins=bins, weights=np.full(len(r), 1 / len(r)), alpha=0.55, label=label, color=color, lw=0)
+            ax.axvline(0, color=style.MUTED, lw=0.7, ls=(0, (4, 3)))
+            ax.set_xlabel(r"Residual $K_\mathrm{VRH}^\mathrm{true} - K_\mathrm{VRH}^\mathrm{pred}$ (GPa)")
+            ax.set_ylabel("Probability per bin")
+            ax.legend(title=f"test RMSE {m['test_RMSE_GPa']:.1f} GPa", loc="upper right")
+            style.save(fig, stem, TOOL_ID, __file__, argv, [], caveats)
     if a.show:
         plt.show()
     return 0

@@ -82,14 +82,29 @@ except ImportError:
 
 
 # =========================================================== stile
-PALETTE = ["#1f4e79", "#c1121f", "#2a9d8f", "#e9c46a", "#7209b7",
-           "#4a4a4a", "#f4a261", "#457b9d"]
+# Okabe-Ito colour-blind-safe palette, shared with compmattools.style
+PALETTE = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00",
+           "#56B4E9", "#4D4D4D", "#F0E442"]
 LINESTYLES = ["-", "-", "-", "--", "--", ":", ":", "-."]
 FERMI_C = "#000000"
 GAP_C = "#f2f2f2"
 
 
-def set_style(base=9):
+def set_style(base=9, name="editorial"):
+    """Shared library style (compmattools.style) with this template's sizes on top."""
+    try:
+        from compmattools import style as _style
+    except ImportError:  # running from a clone without `pip install`
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from compmattools import style as _style
+    plt.rcParams.update(_style.rc(name))
+    plt.rcParams.update({"figure.constrained_layout.use": False, "font.size": base,
+                         "axes.labelsize": base + 1, "axes.titlesize": base + 1.5,
+                         "xtick.labelsize": base - 0.5, "ytick.labelsize": base - 0.5,
+                         "legend.fontsize": base - 1})
+
+
+def _legacy_style(base=9):
     plt.rcParams.update({
         "figure.dpi": 300, "savefig.dpi": 300,
         "font.family": "sans-serif",
@@ -572,12 +587,20 @@ def draw_panel(ax, E, series, xlim, smooth_pts=3, gap=None, centre=None,
     return peak
 
 
-def save(fig, stem, formats=("pdf", "png")):
+def save(fig, stem, formats=("pdf", "png"), caveats=(), inputs=(), argv=None):
     fig.tight_layout()
     for ext in formats:
         fig.savefig(f"{stem}.{ext}", bbox_inches="tight")
     plt.close(fig)
     print(f"  scritto {stem}." + "/.".join(formats))
+    try:
+        from compmattools import style as _style
+        from compmattools.provenance import write_provenance
+        for ext in formats:
+            write_provenance(f"{stem}.{ext}", "plot_pdos_template", __file__, argv, inputs)
+        _style.write_caveats(stem, "plot_pdos_template", list(caveats), list(inputs))
+    except ImportError:
+        pass
 
 
 # =========================================================== main
@@ -716,11 +739,13 @@ def main():
                          "senza riparsare vasprun.xml")
     ap.add_argument("--prefer-pymatgen", action="store_true")
     ap.add_argument("--out", default="fig_pdos")
+    ap.add_argument("--style", choices=["editorial", "modern"], default="editorial",
+                    help="stile condiviso della libreria (default editorial)")
     args = ap.parse_args()
 
     if not args.group and not args.sublattice:
         sys.exit("serve almeno un --group oppure --sublattice")
-    set_style(args.font)
+    set_style(args.font, args.style)
 
     loaded, all_series, all_centres, all_csv = [], [], [], []
     for dd in args.dirs:
@@ -764,7 +789,14 @@ def main():
     if args.suptitle:
         fig.suptitle(args.suptitle, fontsize=args.font + 1.5,
                      fontweight="bold", y=1.02)
-    save(fig, args.out, tuple(args.formats))
+    caveats = ["Zero of energy: " + ("E_F" if args.ref == "fermi" else "VBM") + ".",
+               (f"Gaussian smoothing sigma = {args.smooth} grid points." if args.smooth else "No smoothing."),
+               "Magnified groups carry their factor in the legend; compare magnitudes only within the same factor."]
+    if args.centre:
+        caveats.append(f"Band centre on the window [{args.centre_window[0]}, {args.centre_window[1]}] eV; "
+                       "the value depends on the window.")
+    inputs = [os.path.join(x, "vasprun.xml") for x in args.dirs]
+    save(fig, args.out, tuple(args.formats), caveats, inputs)
 
     if args.csv:
         import csv as _csv

@@ -127,12 +127,15 @@ Speed-up, efficiency and SCF time versus number of CPUs, one curve per node coun
 
 Parse the IR SPECTRUM and RAMAN SPECTRUM blocks of an ORCA frequency output and plot both with Lorentzian broadening.
 
-- **Run:** `python ORCA/IR_Raman_extract_plot.py molecule.out [--fwhm 15] [--xmin 200] [--xmax 2000] [--out spectra.png]`
+- **Run:** `python ORCA/IR_Raman_extract_plot.py molecule.out --fwhm 15 --style both --json ir.json`
 - **Inputs:** ORCA .out/.log file from a frequency calculation (Raman block optional).
-- **Outputs:** Figure with IR and Raman panels, shown or saved with --out.
+- **Outputs:** <out>.pdf/.png (default <file stem>_spectra) with caveats and provenance; with --json, the mode table.
 - **Python packages:** numpy, matplotlib
 - **External programs:** -
-- **Status detail:** Command-line interface; --help works.
+- **Status detail:** Runs --help; the ORCA reader has not been run on a real ORCA output here.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Changed from the original script:**
+  - Plotting delegated to multicode/vibrational_spectrum.py (shared style, labelled peaks, --json); the intensity column is chosen from the table header ('Int' in km/mol when ORCA prints it, otherwise 'T**2'). The original always took the third column and labelled it km/mol; in recent ORCA versions that column may be 'eps' rather than the intensity (stated from memory, not checked: confirm on a real output). Default output <file stem>_spectra.pdf/.png (the original only showed the figure without --out).
 
 ## orca_homo_lumo_cubes
 
@@ -235,7 +238,7 @@ Overlay line-mode band structures from several VASP runs (e.g. PBE, HSE06, CAM-B
 - **Outputs:** band_structure_shifted.pdf and .png (stem set by --out), each with a .provenance.json; VBM and gap per run to stdout.
 - **Python packages:** numpy, matplotlib, pymatgen
 - **External programs:** -
-- **Status detail:** Runs --help in both test environments; not run on real outputs in this repository.
+- **Status detail:** Layout checked on analytic bands; not run on real line-mode vasprun.xml files here.
 - **Known issues:**
   - Only the first spin channel (Spin.up) of each run is plotted.
   - The k-point labels and distances come from the first run; all runs must share the same path.
@@ -244,6 +247,7 @@ Overlay line-mode band structures from several VASP runs (e.g. PBE, HSE06, CAM-B
   - Any number of runs (was three).
   - The legend has one entry per run plus the VBM line; the original added a second set of empty legend entries.
   - Saves PDF as well as PNG; --show opens a window; --no-plot prints the numbers only.
+  - Drawn by compmattools.plotting: one colour and dash pattern per run, legend with each run's gap on the path. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## c3v_defects
 
@@ -364,7 +368,7 @@ Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kB
 - **Outputs:** Cij.csv (GPa, Voigt order xx yy zz yz xz xy, labelled) and output.csv in --outdir (default: the OUTCAR's directory), each with a .provenance.json; with --directional, YoungsModulus.eps and LinearCompress.eps; with --json, K_Voigt_GPa, K_Reuss_GPa, G_Voigt_GPa, G_Reuss_GPa, K_VRH_GPa, G_VRH_GPa, poisson_ratio_isotropic and Cij_GPa.
 - **Python packages:** numpy, pandas, matplotlib
 - **External programs:** -
-- **Status detail:** moduli() is checked by tests/test_elastic_moduli.py against closed forms (isotropic tensors from K and G; a cubic tensor): a validation, nothing fitted. The OUTCAR reader was run only on an analytic tensor written in the OUTCAR block format, not on a real OUTCAR, so the tool is not marked validated yet.
+- **Status detail:** moduli() validated by tests/test_elastic_moduli.py (closed forms). Directional maps checked on a cubic tensor (C11 = 240, C12 = 120, C44 = 90 GPa): E[100] = 160 GPa and E[111] = 227.4 GPa, the closed-form values. The OUTCAR reader was run only on analytic tensors in the OUTCAR block layout.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
   - The last TOTAL ELASTIC MODULI block in the file is read; the script stops unless it finds the 'Direction' header and 6 labelled rows.
@@ -375,6 +379,7 @@ Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kB
   - OUTCAR path and output directory are arguments (were a placeholder plus a project sub-folder).
   - The directional maps, unreachable after sys.exit in the original, run with --directional; pylab.colorbar replaced by plt.colorbar, tick labels trimmed to the 6 ticks, and a stray imshow in the shear loop removed so that it runs on current matplotlib.
   - The tensor is reordered to Voigt order (xx, yy, zz, yz, xz, xy) from the component labels printed in the OUTCAR ('Direction' line and row labels), so the directional maps index the compliance correctly whatever order the file uses. Cij.csv is written in Voigt order with row and column labels. K and G do not depend on this order.
+  - Directional maps redrawn: theta in [0, pi] and phi in [0, 2pi] with correct tick labels (the original plotted 0-2pi on both axes but labelled the 0-6 extent with 7 labels), colour bars with units (GPa, 1/TPa), labelled contours, shear modulus for chi = 0, pi/4, pi/2, 3pi/4. Saved as YoungsModulus, LinearCompress and ShearModulus .pdf/.png with caveats (were .eps, and the shear figure was never saved). Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## elastic_tensor_ml
 
@@ -387,7 +392,7 @@ Random-forest regression of the bulk modulus K_VRH on matminer's elastic-tensor 
 - **Outputs:** R2 and RMSE (GPa) on stdout; rf_regression_residuals.pdf and .png (residual histogram).
 - **Python packages:** numpy, pandas, scikit-learn, matminer, matplotlib
 - **External programs:** network access for the dataset download
-- **Status detail:** Runs --help. Not run end to end here: it needs the dataset download.
+- **Status detail:** Runs --help. Not run end to end (needs the matminer dataset download); the plot was not rendered.
 - **Known issues:**
   - The VASPtools README says cross-validation; the code does a single train/test split.
 - **Changed from the original script:**
@@ -395,6 +400,7 @@ Random-forest regression of the bulk modulus K_VRH on matminer's elastic-tensor 
   - CompositionToOxidComposition now reads the 'composition' column it is meant to convert; the original passed 'composition_oxid', a column that does not exist yet at that point. Not run end to end, so unverified.
   - The residual plot uses matplotlib (PDF and PNG); the original used figrecipes, an old matminer plotting package that is not installed here (its availability was not checked).
   - Split size, seed and number of trees are arguments; unused imports removed.
+  - Residual histogram in the shared style with the test RMSE in the legend and caveats. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## generate_bilayers
 
@@ -475,6 +481,7 @@ Huang-Rhys factor S and effective phonon energy for an optical transition: energ
   - The header calls the file auto-generated. No benchmark against a system with a known answer is in this repository: validate before production use.
 - **Changed from the original script:**
   - --json writes ZPL_eV, S_abs_energy_method, S_em_energy_method, hbar_omega_eff_eV, delta_Q_amu05_A, S_displacement_method, S_mode_resolved_total and the mode arrays, with assumptions and provenance (vasp and qe subcommands; not the demo).
+  - Figures (--plot) saved in the shared style as <out>_cc and <out>_spectral (.pdf/.png, caveats); the original only showed them. Configuration-coordinate diagram: the emission arrow now goes from the excited-state minimum down by E_em onto the ground-state surface (it ended at the height E_em, which is not an energy on that diagram); ZPL, E_abs, E_em and the relaxation energy are labelled without overlapping the curves. Spectral function: partial S_k sticks on their own axis (they are dimensionless; the density is in 1/eV).
 
 ## umap_projection
 
@@ -487,7 +494,7 @@ Standardise the first N feature columns of a CSV dataset and plot a 2D UMAP embe
 - **Outputs:** umap.pdf and umap.png (stem set by --out), each with a .provenance.json.
 - **Python packages:** pandas, scikit-learn, matplotlib, seaborn, umap-learn
 - **External programs:** -
-- **Status detail:** Runs --help in the author's conda environment (scikit-learn missing in the clean venv); not run on real outputs in this repository.
+- **Status detail:** Restyled but not rendered here: umap-learn is not installed in either test environment.
 - **Known issues:**
   - Rows with any missing value are dropped before the embedding.
   - UMAP coordinates have no physical meaning; distances between clusters are not quantitative.
@@ -496,6 +503,7 @@ Standardise the first N feature columns of a CSV dataset and plot a 2D UMAP embe
   - File, dropped columns, number of features, class column and labels, and seed are arguments.
   - A second scaled array of 50 columns, computed but unused, was removed.
   - The figure is saved (PDF and PNG); the original only showed it.
+  - Scatter in the shared style, one colour per class with counts in the legend. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## variables_correlations
 
@@ -508,7 +516,7 @@ For a materials dataset: histogram of bulk modulus, bulk modulus against element
 - **Outputs:** BulkModDist, ConcSpaceGroup, ML and Correlations as PDF and PNG in --outdir, each with a .provenance.json; MSE, R2 and the correlation matrix to stdout.
 - **Python packages:** pandas, matplotlib, seaborn, scikit-learn
 - **External programs:** -
-- **Status detail:** Parses; seaborn is not installed in either test environment, so the import and --help checks are skipped.
+- **Status detail:** Restyled but not rendered here: seaborn is not installed in either test environment.
 - **Known issues:**
   - The 'element fraction' counts substring occurrences in the string form of a list divided by the string length; it is not a stoichiometric fraction (e.g. 'C' also matches inside 'Cl').
   - The forest has no fixed seed by default (as in the original), so the importances vary between runs; use --seed.
@@ -518,6 +526,7 @@ For a materials dataset: histogram of bulk modulus, bulk modulus against element
   - MSE and R2, computed but never shown in the original, are printed.
   - Unused imports (adjustText, re, scipy.stats, pymatgen Composition) removed, so those packages are no longer needed.
   - Figures saved as PDF and PNG; the plots are no longer shown by default.
+  - Shared style (--style editorial|modern); figures sized for a journal column, caveats with the fraction definition and the forest metrics.
 
 ## extract_defect_wfc
 
@@ -555,6 +564,7 @@ Charge transition level eps(0/-) of a defect (written for NV in diamond) from bu
   - The three directories and the dielectric constant are arguments (were placeholders and a fixed 5.7). The dielectric constant has no default, so a run on another material cannot silently use diamond's value.
   - doped is imported and patched only when the calculation runs, not at import.
   - Figure saved as PDF and PNG (was PNG only).
+  - The doped correction plot is drawn under the shared style and saved with caveats (--style editorial|modern).
 
 ## bilayer_info
 
@@ -590,6 +600,7 @@ Vector-PDF Kohn-Sham level-scheme template: VB/CB continua as gradients, one col
   - The EXAMPLE energies only illustrate the layout. Do not cite them as results.
   - matplotlib.use('Agg') runs at import, so importing the module switches the caller's backend.
   - In the key strip the spin-down electron is drawn with an upward arrow.
+  - Keeps its own paper style (it reproduces published figures); it does not follow --style.
 - **Changed from the original script:**
   - --spec reads the figure description from JSON, so no source edit is needed; --out sets the file name.
 
@@ -604,7 +615,7 @@ Compare Phonopy thermal properties (free energy, entropy, heat capacity, energy 
 - **Outputs:** phonopy_thermal_properties.pdf and .png (stem set by --out), each with a .provenance.json; with --json, F_kJ_mol, S_J_K_mol, Cv_J_K_mol, E_kJ_mol per phase at each --at-T temperature on the phonopy grid.
 - **Python packages:** numpy, matplotlib, pyyaml
 - **External programs:** -
-- **Status detail:** Runs on two code-generated thermal_properties.yaml files; the JSON values match the files. Not run on real phonopy output here.
+- **Status detail:** Runs on code-generated thermal_properties.yaml files (bookkeeping and layout check); the JSON values match the files. Not run on real phonopy output here.
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
   - Quantities are as stored in thermal_properties.yaml (kJ/mol, J/K/mol per mole of the phonopy unit cell); cells of different size are not normalised to a common formula unit.
@@ -614,6 +625,7 @@ Compare Phonopy thermal properties (free energy, entropy, heat capacity, energy 
   - Any number of phases; colours and line styles cycle.
   - Default output stem is phonopy_thermal_properties (was phonopy_style_thermal_properties_5phases).
   - A missing or unreadable file is reported in the JSON summary, as well as printed.
+  - 2x2 panel in the shared style with panel labels (a)-(d) and one dash pattern per phase. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## pdos_states_overlap
 
@@ -623,7 +635,7 @@ For every directory below ROOT with a 'dos' sub-folder: plot per-atom element-re
 
 - **Run:** `python VASPtools/pDOS-StatesOverlap.py ROOT --emin -6 --emax 6`
 - **Inputs:** ROOT directory (default .) containing sub-folders named 'dos' (configurable) with vasprun.xml.
-- **Outputs:** Per dos directory: Element_spd_dos_normalized.png, Element_dos_normalized.png, overlaps.csv, each with a .provenance.json.
+- **Outputs:** Per dos directory: Element_spd_dos_normalized.pdf/.png, Element_dos_normalized.pdf/.png (with caveats), overlaps.csv, each with a .provenance.json.
 - **Python packages:** matplotlib, pymatgen, scipy
 - **External programs:** -
 - **Status detail:** Runs --help in both test environments; not run on real outputs in this repository.
@@ -636,6 +648,7 @@ For every directory below ROOT with a 'dos' sub-folder: plot per-atom element-re
   - Root directory, sub-folder name and energy window are arguments; the unused placeholder vasprun.xml read was removed.
   - File names fixed: the original wrote the element/orbital plot as Element_dos_normalized.png and then overwrote Element_spd_dos_normalized.png with the element plot, so the names were swapped.
   - Works with pymatgen plotters that return either pyplot or an Axes.
+  - Per-atom pDOS figures drawn by compmattools.plotting in the shared style (--style editorial|modern), PDF and PNG with caveats; files without projected DOS are reported.
 
 ## pdos_element
 
@@ -648,11 +661,12 @@ Total and element-projected DOS for one calculation with pymatgen's DosPlotter (
 - **Outputs:** <dirname>_pdos.pdf and .png (stem set by --out).
 - **Python packages:** numpy, matplotlib, pymatgen
 - **External programs:** -
-- **Status detail:** Runs --help; not run on a real DOS here.
+- **Status detail:** Run on ASE's vasprun_dfpt.xml (total DOS only: that file has no projections); projection layout checked on test curves.
 - **Changed from the original script:**
   - Energy window, smearing, stacking, title and output name are arguments.
   - Works with pymatgen plotters that return either pyplot or an Axes.
   - Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window.
+  - Drawn by compmattools.plotting from the vasprun.xml densities with an extra Gaussian smearing (--sigma, default 0.05 eV), replacing pymatgen's DosPlotter; total DOS shaded, element projections as lines, spin down mirrored. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## pdos_collect_plot
 
@@ -662,13 +676,14 @@ For every sub-directory of ROOT with a vasprun.xml: element-projected DOS betwee
 
 - **Run:** `python VASPtools/pDOS_collect_plot.py ROOT --emin -5 --emax 5`
 - **Inputs:** ROOT (default .) whose sub-directories hold vasprun.xml.
-- **Outputs:** normalized_pdos_<subdir>.png in ROOT, with .provenance.json.
+- **Outputs:** normalized_pdos_<subdir>.pdf/.png in ROOT, with caveats and provenance.
 - **Python packages:** matplotlib, pymatgen
 - **External programs:** -
-- **Status detail:** Runs --help; not run on a real DOS here.
+- **Status detail:** Not run on a vasprun.xml with projected DOS here (none available locally).
 - **Changed from the original script:**
   - max_density is the maximum over all elements, as the comment in the code says; the original kept only the last element's maximum, so curves could exceed the y-limit of 1.
   - Energy window and root directory are arguments; the y-limit is 0-1.05 and the x label reads E - E_F (eV).
+  - Shared style; figures saved as PDF and PNG with caveats (were PNG only). Files without projected DOS are reported and skipped.
 
 ## plot_bandstructure
 
@@ -676,16 +691,17 @@ For every sub-directory of ROOT with a vasprun.xml: element-projected DOS betwee
 
 Band structure of one calculation with pymatgen's BSPlotter, thicker lines, window -4 to 8 eV.
 
-- **Run:** `python VASPtools/plot_bs.py vasprun.xml --kpoints KPOINTS --ylim -4 8`
+- **Run:** `python VASPtools/plot_bs.py vasprun.xml --kpoints KPOINTS --ylim -4 8 --style both`
 - **Inputs:** Line-mode vasprun.xml and KPOINTS (defaults ./vasprun.xml, ./KPOINTS).
 - **Outputs:** band_structure.pdf and .png (stem set by --out); band gap on stdout.
 - **Python packages:** matplotlib, pymatgen
 - **External programs:** -
-- **Status detail:** Runs --help; not run on a real band structure here.
+- **Status detail:** Layout checked on analytic bands; not run on a real line-mode vasprun.xml here.
 - **Changed from the original script:**
   - Files, energy window, line width and output name are arguments.
   - Works with pymatgen plotters that return either pyplot or an Axes (the original needed the Axes version).
   - Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window.
+  - Drawn by compmattools.plotting (no pymatgen BSPlotter): energies relative to the VBM when gapped (else E_F), gap shaded and labelled with its value and type, VBM/CBM marked. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## plot_defect_levels
 
@@ -693,13 +709,17 @@ Band structure of one calculation with pymatgen's BSPlotter, thicker lines, wind
 
 Kohn-Sham eigenvalues per spin channel at k-point 1, referenced to an automatically detected bulk-like VBM, with occupation-aware styling to show in-gap defect states. The band window runs from VBM-1 to the highest LUMO + 1.
 
-- **Run:** `cd <calc dir> && python /path/to/VASPtools/plot_defect_levels.py`
+- **Run:** `python VASPtools/plot_defect_levels.py EIGENVAL --name NV --style both`
 - **Inputs:** EIGENVAL (spin-polarised) in the working directory; OUTCAR optional (E-fermi printed only).
-- **Outputs:** <dirname>_shifted.png
+- **Outputs:** <name>_shifted.pdf/.png with caveats and provenance (was <name>_shifted.png).
 - **Python packages:** numpy, pandas, matplotlib
 - **External programs:** -
+- **Status detail:** Layout checked on a hand-typed single-k-point EIGENVAL in the VASP layout; not run on a real defect calculation here.
 - **Known issues:**
   - The VBM reference is the spin-down eigenvalue of the detected VBM band at k-point 1.
+- **Changed from the original script:**
+  - Command-line interface added (file names, k-point, band window, name, --style); the plot is the shared level diagram referenced to the detected bulk-like VBM. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
+  - EIGENVAL files with several k-points are parsed (the blank line between k-point blocks is skipped); the original failed at the second k-point.
 
 ## plot_energy_levels
 
@@ -721,6 +741,7 @@ Kohn-Sham eigenvalues per spin channel from EIGENVAL, referenced to a Fermi ener
   - The band window is an argument; the default is HOMO-2 to LUMO+2 (was fixed at 1021-1025).
   - EIGENVAL files with more than one k-point are parsed: the blank line between k-point blocks is skipped (the original failed at the second k-point).
   - Figures are saved as PDF and PNG with a .provenance.json each; --no-plot skips them and --show opens a window.
+  - Drawn as a level diagram by compmattools.plotting (spin up and down side by side, thick bars occupied, degenerate levels side by side) at one k-point (--kpoint); the original scattered all k-points on band-number axes. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## plot_pdos_template
 
@@ -759,6 +780,7 @@ Gaussian-broadened histograms of interatomic distances per element pair (bond-le
   - Debug prints removed (one per atom pair, and 'stop' at import).
   - Figures are saved (PDF and PNG) instead of only shown; --show opens them; --no-plot skips them.
   - Options for all parameters that were hard-coded (sigma, ranges, species, cutoff).
+  - Shared style; axes in Angstrom and degrees with the histogram units stated (pairs per Angstrom, angles per degree). Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.
 
 ## electronic_gap
 

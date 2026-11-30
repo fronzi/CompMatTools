@@ -16,40 +16,16 @@ import numpy as np
 
 try:
     import compmattools  # noqa: F401
-    from compmattools import io, style, vibrations
+    from compmattools import io, plotting, style, vibrations
     from compmattools.provenance import add_json_argument, write_summary
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools import io, style, vibrations
+    from compmattools import io, plotting, style, vibrations
     from compmattools.provenance import add_json_argument, write_summary
 
 TOOL_ID = "vibrational_spectrum"
-
-
-def draw_panel(ax, x, freqs, values, fwhm, color, ylabel, n_labels):
-    from compmattools.plotting import spread_labels
-
-    y = vibrations.lorentzian_spectrum(freqs, values, x, fwhm)
-    top = y.max() if y.max() > 0 else 1.0
-    ax.fill_between(x, 0, y / top, color=color, alpha=0.15, lw=0)
-    ax.plot(x, y / top, color=color)
-    if values.max() > 0:
-        ax.vlines(freqs, 0, values / values.max() * 0.18, color=style.INK, lw=0.6, alpha=0.7)
-    ax.set_ylabel(ylabel)
-    ax.set_ylim(0, 1.22)
-    ax.set_yticks([0, 0.5, 1])
-    order = np.argsort(values)[::-1][:n_labels]
-    order = [i for i in order if values[i] > 0.02 * values.max() and x[0] <= freqs[i] <= x[-1]]
-    if order:
-        peak_y = [np.interp(freqs[i], x, y / top) for i in order]
-        xs = spread_labels([freqs[i] for i in order], 0.07 * (x[-1] - x[0]))
-        for i, py, xl in zip(order, peak_y, xs):
-            ax.annotate(f"{freqs[i]:.0f}", xy=(freqs[i], py), xytext=(xl, min(py + 0.12, 1.12)),
-                        ha="center", va="bottom", fontsize="x-small", color=style.MUTED,
-                        arrowprops=dict(arrowstyle="-", lw=0.4, color=style.FAINT, shrinkA=0, shrinkB=1))
-    return y
 
 
 def main(argv=None):
@@ -98,7 +74,7 @@ def main(argv=None):
                                          squeeze=False)
                 for ax, (lab, vals, unit, col) in zip(axes[:, 0], panels):
                     vmax = np.asarray(vals)[real].max()
-                    draw_panel(ax, x, f, np.asarray(vals)[real], a.fwhm, col,
+                    plotting.vib_panel(ax, x, f, np.asarray(vals)[real], a.fwhm, col,
                                f"{lab}, normalised\n(1 = {vmax:.3g} {unit})", a.label_peaks)
                 axes[-1, 0].set_xlim(xmin, xmax)
                 axes[-1, 0].set_xlabel(r"Wavenumber (cm$^{-1}$)")

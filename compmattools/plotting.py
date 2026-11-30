@@ -26,7 +26,7 @@ def _edges_from(energies, efermi):
     return vbm, cbm, iv[1], ic[1], iv[0], ic[0]
 
 
-def band_structure(ax, bp, reference="auto", window=(-4, 4), show_gap=True, color=None, label=None):
+def band_structure(ax, bp, reference="auto", window=(-4, 4), show_gap=True, color=None, label=None, linestyle=None):
     """Draw a BandPath. reference: 'auto' (VBM if gapped, else E_F), 'E_F', 'VBM' or a number (eV).
 
     Returns a dict with the reference used and the gap found (eV), for captions and JSON.
@@ -43,7 +43,7 @@ def band_structure(ax, bp, reference="auto", window=(-4, 4), show_gap=True, colo
     x = bp.distance
     for s in range(e.shape[0]):
         c = color or (style.SPIN_UP if s == 0 else style.SPIN_DOWN)
-        ls = "-" if s == 0 else (0, (3, 1.5))
+        ls = (linestyle or "-") if s == 0 else (0, (3, 1.5))
         for b in range(e.shape[2]):
             ax.plot(x, e[s, :, b] - e0, color=c, ls=ls, lw=None,
                     label=(label or ("spin up" if e.shape[0] == 2 else None)) if (b == 0 and s == 0) else
@@ -114,8 +114,8 @@ def dos(ax, energies, total=None, projections=None, reference=0.0, window=(-6, 6
         if horizontal:
             ax.text(0.5, mid, txt, transform=ax.get_yaxis_transform(), ha="center", va="center", fontsize="x-small")
         else:
-            ax.text(mid, 0.5, txt, transform=ax.get_xaxis_transform(), ha="center", va="center", rotation=90,
-                    fontsize="small", color=style.MUTED)
+            ax.annotate(txt, xy=(mid, 1.0), xycoords=("data", "axes fraction"), xytext=(0, 2),
+                        textcoords="offset points", ha="center", va="bottom", fontsize="x-small", color=style.MUTED)
     if horizontal:
         ax.set_ylim(*window)
         ax.axhline(0, color=style.MUTED, lw=0.7, ls=(0, (4, 3)))
@@ -272,3 +272,28 @@ def spectrum(ax, x, y, sticks=None, xlabel="Wavenumber (cm$^{-1}$)", ylabel="Int
     ax.set_ylim(bottom=0)
     if invert_x:
         ax.invert_xaxis()
+
+
+def vib_panel(ax, x, freqs, values, fwhm, color, ylabel, n_labels=6):
+    """Lorentzian-broadened stick spectrum normalised to 1, sticks at the bottom, strongest peaks labelled."""
+    from .vibrations import lorentzian_spectrum as lorentzian
+
+    y = lorentzian(freqs, values, x, fwhm)
+    top = y.max() if y.max() > 0 else 1.0
+    ax.fill_between(x, 0, y / top, color=color, alpha=0.15, lw=0)
+    ax.plot(x, y / top, color=color)
+    if values.max() > 0:
+        ax.vlines(freqs, 0, values / values.max() * 0.18, color=style.INK, lw=0.6, alpha=0.7)
+    ax.set_ylabel(ylabel)
+    ax.set_ylim(0, 1.22)
+    ax.set_yticks([0, 0.5, 1])
+    order = np.argsort(values)[::-1][:n_labels]
+    order = [i for i in order if values[i] > 0.02 * values.max() and x[0] <= freqs[i] <= x[-1]]
+    if order:
+        peak_y = [np.interp(freqs[i], x, y / top) for i in order]
+        xs = spread_labels([freqs[i] for i in order], 0.07 * (x[-1] - x[0]))
+        for i, py, xl in zip(order, peak_y, xs):
+            ax.annotate(f"{freqs[i]:.0f}", xy=(freqs[i], py), xytext=(xl, min(py + 0.12, 1.12)),
+                        ha="center", va="bottom", fontsize="x-small", color=style.MUTED,
+                        arrowprops=dict(arrowstyle="-", lw=0.4, color=style.FAINT, shrinkA=0, shrinkB=1))
+    return y

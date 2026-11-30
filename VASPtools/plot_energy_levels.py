@@ -13,15 +13,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-
 try:
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import io, plotting, style
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
-    from compmattools.provenance import add_plot_arguments, save_figure
+    from compmattools import io, plotting, style
 
 TOOL_ID = "plot_energy_levels"
 
@@ -106,68 +104,20 @@ def find_homo_lumo(df, num_electrons):
     return homo_index, lumo_index, spin_up_homo_energy, spin_up_lumo_energy
 
 
-def plot_energy_levels(df, fermi_energy, band_window):
-    """
-    Plots the energy levels for the spin-up and spin-down channels, referenced to the Fermi energy.
-    Annotates the differences between the Fermi energy and relative energy levels.
-    """
-    df = df.copy()
-    # Adjust energies relative to Fermi energy
-    df['spin-up energy'] -= fermi_energy
-    df['spin-down energy'] -= fermi_energy
+def plot_energy_levels(df, fermi_energy, band_window, kpoint=1):
+    """Level diagram (shared style) of the bands in band_window (1-based, inclusive) at one k-point,
+    spin up and spin down side by side, energies relative to fermi_energy. Occupied = occupancy > 0.5."""
     lo, hi = band_window
-    df = df[(df['band number'] >= lo) & (df['band number'] <= hi)]
-
-    # Group by k-points
-    grouped = df.groupby('k-point')
-
-    fig = plt.figure(figsize=(8, 6))
-    for k, (kpoint, group) in enumerate(grouped):
-        # Scatter plot for spin-up
-        plt.scatter(
-            group['band number'],
-            group['spin-up energy'],
-            label='Spin-up' if k == 0 else None,
-            alpha=0.7,
-            marker='^',
-            color='blue',  # Set the color of the markers
-            s=120          # Set the size of the markers
-        )
-        # Annotate differences for spin-up
-        for _, row in group.iterrows():
-            diff = row['spin-up energy']  # Difference relative to Fermi energy
-            plt.text(
-                row['band number'], row['spin-up energy'] - 0.6, f'{diff:.2f}',
-                fontsize=10, color='blue', ha='left', va='bottom'
-            )
-
-        # Scatter plot for spin-down
-        plt.scatter(
-            group['band number'],
-            group['spin-down energy'],
-            label='Spin-down' if k == 0 else None,
-            alpha=0.7,
-            marker='v',
-            color='red',    # Set the color of the markers
-            s=120           # Set the size of the markers
-        )
-        # Annotate differences for spin-down
-        for _, row in group.iterrows():
-            diff = row['spin-down energy']  # Difference relative to Fermi energy
-            plt.text(
-                row['band number'], row['spin-down energy'] + 0.6, f'{diff:.2f}',
-                fontsize=10, color='red', ha='left', va='top'
-            )
-
-    plt.axhline(0, color='gray', linestyle='--', label='Fermi Level')
-    plt.xlabel('Band Number', fontsize=16)
-    plt.ylabel('E - E$_{ref}$ (eV)', fontsize=16)
-    plt.xlim(lo, hi)
-    plt.xticks(ticks=range(int(lo), int(hi) + 1), fontsize=12)
-    plt.yticks(fontsize=14)
-    plt.legend(loc='upper left', fontsize=14)
-    plt.grid()
-    return fig
+    sub = df[(df['k-point'] == kpoint) & (df['band number'] >= lo) & (df['band number'] <= hi)].sort_values('band number')
+    if sub.empty:
+        raise ValueError(f"no bands {lo}-{hi} at k-point {kpoint}")
+    e = np.array([sub['spin-up energy'].values, sub['spin-down energy'].values])[:, None, :]
+    occ = np.array([sub['spin-up occupancy'].values, sub['spin-down occupancy'].values])[:, None, :]
+    ev = io.Eigenvalues(e, occ, np.ones(1), fermi_energy, code="vasp", source="EIGENVAL")
+    fig, ax = style.figure(3.0, height=3.4)
+    info = plotting.levels(ax, ev, n_below=10 ** 6, n_above=10 ** 6, reference=fermi_energy)
+    ax.set_ylabel(style.energy_label("E_F"))
+    return fig, info
 
 
 def main(argv=None):
@@ -177,8 +127,9 @@ def main(argv=None):
     p.add_argument("--efermi", type=float, help="energy reference in eV (overrides OUTCAR)")
     p.add_argument("--bands", nargs=2, type=int, metavar=("LO", "HI"),
                    help="band-number window to plot (default: HOMO-2 to LUMO+2, 1-based)")
+    p.add_argument("--kpoint", type=int, default=1, help="1-based k-point to draw (default 1)")
     p.add_argument("--name", help="figure name prefix (default: current directory name); writes <name>_vbm.pdf/.png")
-    add_plot_arguments(p)
+    style.add_arguments(p)
     a = p.parse_args(argv)
 
     # Parse the EIGENVAL file into a DataFrame
@@ -200,11 +151,20 @@ def main(argv=None):
 
     if a.no_plot:
         return 0
-    # Plot energy levels
-    fig = plot_energy_levels(df, fermi_energy, window)
+    import matplotlib
+    if not a.show:
+        matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     name = a.name or os.path.basename(os.getcwd())
-    for f in save_figure(fig, f"{name}_vbm", TOOL_ID, __file__, argv, inputs, dpi=300):
-        print(f"Saved {f}")
+    caveats = [f"Bands {window[0]}-{window[1]} at k-point {a.kpoint} of {a.eigenval}; thick bars occupied (occupancy > 0.5), thin bars empty.",
+               f"Energies relative to {fermi_energy:.4f} eV ({'--efermi' if a.efermi is not None else 'first E-fermi line of ' + a.outcar}).",
+               "Levels within 0.01 eV are drawn side by side as one degenerate set."]
+    for sname, stem in style.variants(a.style, f"{name}_vbm"):
+        with style.use(sname):
+            fig, _ = plot_energy_levels(df, fermi_energy, window, a.kpoint)
+            for f in style.save(fig, stem, TOOL_ID, __file__, argv, inputs, caveats):
+                print(f"Saved {f}")
     if a.show:
         plt.show()
     return 0

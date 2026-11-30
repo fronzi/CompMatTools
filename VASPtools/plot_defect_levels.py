@@ -1,8 +1,18 @@
+"""Defect Kohn-Sham levels in the gap from a spin-polarised EIGENVAL, referenced to the
+bulk-like VBM detected in the same supercell, in the shared library style.
+
+    python plot_defect_levels.py [EIGENVAL] [--outcar OUTCAR] [--kpoint 1] [--bands LO HI]
+                                 [--name NAME] [--style editorial|modern|both]
+
+Writes <name>_shifted.pdf/.png (+ caveats and provenance). The same diagram for any code:
+multicode/energy_levels.py.
+"""
+import argparse
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')  # non-interactive backend (Gadi/Setonix safe)
-import matplotlib.pyplot as plt
 import os
 
 
@@ -25,6 +35,8 @@ def parse_eigenval_to_dataframe(file_path):
     data = []
     cur = 7  # first k-point header line
     for kpt in range(1, num_kpoints + 1):
+        if kpt > 1:
+            cur += 1  # skip the blank line between k-point blocks
         cur += 1  # skip k-point header
         for _ in range(num_bands):
             parts = lines[cur].split()
@@ -108,111 +120,85 @@ def report_homo_lumo(df, kpt=1):
 # ----------------------------------------------------------------------
 # Plotting
 # ----------------------------------------------------------------------
-def plot_energy_levels(df, shift_energy, name,
-                       band_window, kpt=1,
-                       y_range=(-6, 8), occ_tol=0.5):
-    """
-    Plot Kohn-Sham levels in the gap region.
+def plot_energy_levels(df, shift_energy, name, band_window, kpt=1, occ_tol=0.5, style_choice="editorial",
+                       argv=None, inputs=(), vbm_band=None):
+    """Level diagram of bands band_window (1-based, inclusive) at k-point kpt, both spins, energies
+    minus shift_energy (the bulk-like VBM). Occupied: occupancy > occ_tol. Does not mutate df."""
+    import matplotlib
+    matplotlib.use('Agg')  # non-interactive backend (Gadi/Setonix safe)
+    try:
+        from compmattools import io, plotting, style
+    except ImportError:  # running from a clone without `pip install`, or with an older install
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
+            del sys.modules[_m]
+        from compmattools import io, plotting, style
 
-    Filled (closed) marker  -> occupied  (occ > occ_tol)
-    Hollow (open)   marker  -> unoccupied (occ <= occ_tol)
-    Spin-up   = green up-triangle
-    Spin-down = magenta down-triangle
-
-    `shift_energy` is subtracted from both spin channels so VBM lies at 0.
-    Does NOT mutate the input DataFrame.
-    """
     bandINF, bandSUP = band_window
-    sub = df[(df['k-point'] == kpt) &
-             (df['band number'] >= bandINF) &
-             (df['band number'] <= bandSUP)].copy()
-    sub['spin-up energy']   = sub['spin-up energy']   - shift_energy
-    sub['spin-down energy'] = sub['spin-down energy'] - shift_energy
-
-    plt.figure(figsize=(8, 6))
-    seen_up = seen_dn = False
-
-    for _, row in sub.iterrows():
-        b   = row['band number']
-        eu  = row['spin-up energy']
-        ed  = row['spin-down energy']
-        ou  = row['spin-up occupancy']   > occ_tol
-        od  = row['spin-down occupancy'] > occ_tol
-
-        # spin-up
-        if ou:
-            plt.scatter(b, eu, color='green', marker='^', s=200,
-                        label='spin-up' if not seen_up else "")
-        else:
-            plt.scatter(b, eu, facecolors='none', edgecolors='green',
-                        marker='^', s=200, linewidths=2,
-                        label='spin-up' if not seen_up else "")
-        plt.text(b, eu - 0.5, f"{eu:.2f}", color='green',
-                 fontsize=12, ha='center', va='top')
-        seen_up = True
-
-        # spin-down
-        if od:
-            plt.scatter(b, ed, color='magenta', marker='v', s=200,
-                        label='spin-down' if not seen_dn else "")
-        else:
-            plt.scatter(b, ed, facecolors='none', edgecolors='magenta',
-                        marker='v', s=200, linewidths=2,
-                        label='spin-down' if not seen_dn else "")
-        plt.text(b, ed + 0.5, f"{ed:.2f}", color='magenta',
-                 fontsize=12, ha='center', va='bottom')
-        seen_dn = True
-
-    plt.axhline(0, color='gray', linestyle='--', label='VBM = 0 eV')
-    plt.xlabel('Band Number', fontsize=18)
-    plt.ylabel('Energy (eV)', fontsize=18)
-    plt.xlim(bandINF, bandSUP)
-    plt.xticks(range(bandINF, bandSUP + 1), fontsize=16)
-    plt.yticks(fontsize=14)
-    plt.ylim(*y_range)
-    plt.legend(loc='lower left', fontsize=14)
-    plt.grid(True)
-    plt.tight_layout()
-    out = f"{name}_shifted.png"
-    plt.savefig(out, dpi=300)
-    plt.close()
-    print(f"Wrote {out}")
+    sub = df[(df['k-point'] == kpt) & (df['band number'] >= bandINF) &
+             (df['band number'] <= bandSUP)].sort_values('band number')
+    e = np.array([sub['spin-up energy'].values, sub['spin-down energy'].values])[:, None, :]
+    occ = (np.array([sub['spin-up occupancy'].values, sub['spin-down occupancy'].values]) > occ_tol)[:, None, :].astype(float)
+    ev = io.Eigenvalues(e, occ, np.ones(1), None, code="vasp", source="EIGENVAL")
+    caveats = [f"Bands {bandINF}-{bandSUP} at k-point {kpt}; energies relative to the bulk-like VBM "
+               f"(band {vbm_band}, spin-down eigenvalue, {shift_energy:.4f} eV) detected in the same supercell.",
+               f"Thick bars occupied (occupancy > {occ_tol}), thin bars empty; degenerate levels side by side.",
+               "Kohn-Sham levels are not charge-transition levels."]
+    out = []
+    for sname, stem in style.variants(style_choice, f"{name}_shifted"):
+        with style.use(sname):
+            fig, ax = style.figure(3.0, height=3.6)
+            plotting.levels(ax, ev, n_below=10 ** 6, n_above=10 ** 6, reference=shift_energy)
+            ax.set_ylabel(style.energy_label("VBM"))
+            out += style.save(fig, stem, "plot_defect_levels", __file__, argv, inputs, caveats)
+    for f in out:
+        print(f"Wrote {f}")
+    return out
 
 
 # ----------------------------------------------------------------------
 # Main
 # ----------------------------------------------------------------------
-if __name__ == "__main__":
-    cwd = os.getcwd()
-    name = os.path.basename(cwd)
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("eigenval", nargs="?", default="EIGENVAL")
+    p.add_argument("--outcar", default="OUTCAR", help="for the E-fermi printout only")
+    p.add_argument("--kpoint", type=int, default=1, help="1-based k-point (default 1)")
+    p.add_argument("--bands", nargs=2, type=int, metavar=("LO", "HI"),
+                   help="band window (default: bulk VBM band - 1 to max(LUMO up, LUMO down) + 1)")
+    p.add_argument("--name", help="figure prefix (default: current directory name)")
+    p.add_argument("--style", choices=["editorial", "modern", "both"], default="editorial")
+    a = p.parse_args(argv)
+    name = a.name or os.path.basename(os.getcwd())
 
     # --- parse EIGENVAL ---
-    df, nelec, nbands = parse_eigenval_to_dataframe('EIGENVAL')
+    df, nelec, nbands = parse_eigenval_to_dataframe(a.eigenval)
     print(f"NELECT = {nelec}, NBANDS = {nbands}")
     print(df.head())
 
     # --- Fermi energy (informational only) ---
     try:
-        ef = get_fermi_energy_from_outcar('OUTCAR')
+        ef = get_fermi_energy_from_outcar(a.outcar)
         print(f"E-fermi (OUTCAR): {ef:.4f} eV")
     except FileNotFoundError:
         print("OUTCAR not found; skipping Fermi readout.")
 
     # --- locate the bulk VBM band automatically ---
-    vbm_band = find_bulk_vbm_band(df, kpt=1)
-    vbm = df[(df['k-point'] == 1) &
+    vbm_band = find_bulk_vbm_band(df, kpt=a.kpoint)
+    vbm = df[(df['k-point'] == a.kpoint) &
              (df['band number'] == vbm_band)]['spin-down energy'].iloc[0]
     print(f"Bulk-like VBM: band {vbm_band}, E = {vbm:.4f} eV (spin-down)")
 
     # --- HOMO/LUMO per channel (occupation-based) ---
-    hu, lu, hd, ld = report_homo_lumo(df, kpt=1)
+    hu, lu, hd, ld = report_homo_lumo(df, kpt=a.kpoint)
 
     # --- plot window: bracket VBM and the gap states ---
-    # default: VBM-1 up to LUMO_up+1 (covers all in-gap defect states + CBM)
-    bandINF = vbm_band - 1
-    bandSUP = max(lu, ld) + 1
+    bandINF, bandSUP = a.bands or (vbm_band - 1, max(lu, ld) + 1)
     print(f"Plot window: bands {bandINF}-{bandSUP}")
+    plot_energy_levels(df, shift_energy=vbm, name=name, band_window=(bandINF, bandSUP), kpt=a.kpoint,
+                       style_choice=a.style, argv=argv, inputs=[a.eigenval], vbm_band=vbm_band)
+    return 0
 
-    plot_energy_levels(df, shift_energy=vbm, name=name,
-                       band_window=(bandINF, bandSUP),
-                       kpt=1, y_range=(-6, 8))
+
+if __name__ == "__main__":
+    raise SystemExit(main())

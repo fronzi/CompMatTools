@@ -22,11 +22,13 @@ import os
 from pathlib import Path
 
 try:
+    from compmattools import style
     from compmattools.provenance import add_json_argument, write_provenance, write_summary
 except ImportError:  # running from a clone without `pip install`, or with an older install
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
         del sys.modules[_m]
+    from compmattools import style
     from compmattools.provenance import add_json_argument, write_provenance, write_summary
 
 TOOL_ID = "elastic_properties"
@@ -185,75 +187,74 @@ def moduli(Cij):
             'Voigt-Reuss-Hill shear modulus': Gvrh, 'Isotropic Poisson ratio': mu}
 
 
-def directional_plots(Sij, outdir, show=False):
+def directional_maps(Sij, n_theta=91, n_phi=181):
+    """E(theta, phi) and linear compressibility beta(theta, phi) on theta in [0, pi], phi in [0, 2 pi];
+    shear modulus G(theta, phi, chi) for chi = 0, pi/4, pi/2, 3pi/4. Units follow Sij (1/GPa -> GPa)."""
+    theta = np.linspace(0, np.pi, n_theta)
+    phi = np.linspace(0, 2 * np.pi, n_phi)
+    P, T = np.meshgrid(phi, theta)
+    E = YoungModulus(T, P, Sij)
+    beta = linearCompressibility(T, P, Sij)
+    G = {chi: ShearModulus(T, P, chi, Sij) for chi in (0, np.pi / 4, np.pi / 2, 3 * np.pi / 4)}
+    return theta, phi, E, beta, G
+
+
+def _angle_axes(ax):
+    ax.set_xticks(np.arange(0, 2 * np.pi + 1e-9, np.pi / 2), ["0", r"$\pi/2$", r"$\pi$", r"$3\pi/2$", r"$2\pi$"])
+    ax.set_yticks(np.arange(0, np.pi + 1e-9, np.pi / 4), ["0", r"$\pi/4$", r"$\pi/2$", r"$3\pi/4$", r"$\pi$"])
+    ax.set_xlabel(r"Azimuth $\phi$")
+    ax.set_ylabel(r"Polar angle $\theta$")
+    ax.tick_params(which="minor", left=False, right=False, bottom=False, top=False)
+
+
+def _map(ax, phi, theta, Z, cbar_label, fig):
+    pcm = ax.pcolormesh(phi, theta, Z, shading="gouraud", cmap="cividis")
+    if np.ptp(Z) > 1e-9 * max(1.0, abs(Z).max()):
+        levels = np.linspace(Z.min(), Z.max(), 8)[1:-1]  # avoid contours on flat extrema
+        cs = ax.contour(phi, theta, Z, levels=levels, colors="white", linewidths=0.5, alpha=0.8)
+        ax.clabel(cs, fmt="%.3g", fontsize="xx-small")
+    cb = fig.colorbar(pcm, ax=ax, pad=0.02)
+    cb.set_label(cbar_label)
+    _angle_axes(ax)
+    return pcm
+
+
+def directional_plots(Sij, outdir, style_choice="editorial", argv=None, inputs=()):
     """Directional maps (unreachable after sys.exit in the original script).
 
-    Sij must be in Voigt order (xx, yy, zz, yz, xz, xy), as returned by
-    read_elastic_tensor_voigt; main() reorders the OUTCAR tensor before calling this.
+    Sij must be in Voigt order (xx, yy, zz, yz, xz, xy) in 1/GPa, as returned by
+    read_elastic_tensor_voigt and inverted in main().
     """
-    import matplotlib
-    import matplotlib.pyplot as plt
-    from matplotlib import rcParams
-
-    path = str(outdir) + os.sep
-    rcParams['figure.figsize'] = 10, 8
-    matplotlib.rc('xtick', labelsize=20)
-    matplotlib.rc('ytick', labelsize=20)
-    cx1 = plt.get_cmap('plasma')
-    cx2 = plt.get_cmap('plasma_r')
-
-    a = np.arange(0,2*np.pi,np.pi/60)
-    YoungsDirectional = []
-    for i in a:
-        for j in a:
-            YoungsDirectional.append(YoungModulus(i,j,Sij))
-    print(max(YoungsDirectional))
-
-    x=y=np.arange(0,2*np.pi,np.pi/10)
-    X, Y = np.meshgrid(x, y)
-    point_names = ['0',r'$\pi/3$',r'$2\pi$/3', r'$\pi$',r'$4\pi$/3',r'$5\pi$/3',r'$2\pi$']
-    Z = YoungModulus(X,Y,Sij)
-    plt.figure()
-    im = plt.imshow(Z,cmap=cx2,extent=(0,6,0,6),origin='lower')
-    cset = plt.contour(Z,np.arange(0,50,10),linewidths=2,cmap=cx1,extent=(0,6,0,6),origin='lower')
-    plt.colorbar(im)
-    plt.xlabel(r'$\phi$', fontsize=30)
-    plt.ylabel(r'$\Theta$', fontsize=30)
-    plt.xticks(np.arange(0,6),point_names[:6])
-    plt.yticks(np.arange(0,6),point_names[:6])
-    plt.savefig(path+'YoungsModulus.eps')
-    if show:
-        plt.show()
-
-    x=y=np.arange(0,2*np.pi,np.pi/10)
-    X, Y = np.meshgrid(x, y)
-    Z = linearCompressibility(X,Y,Sij)
-    print(np.amin(Z))
-    plt.figure()
-    im = plt.imshow(Z,cmap=cx2,extent=(0,6,0,6),origin='lower')
-    cset = plt.contour(Z,np.arange(np.amin(Z),np.amax(Z),0.002),linewidths=2,cmap=cx1,extent=(0,6,0,6),origin='lower')
-    plt.colorbar(im)
-    plt.xlabel(r'$\phi$', fontsize=30)
-    plt.ylabel(r'$\Theta$', fontsize=30)
-    plt.xticks(np.arange(0,6),point_names[:6])
-    plt.yticks(np.arange(0,6),point_names[:6])
-    plt.savefig(path+'LinearCompress.eps')
-    if show:
-        plt.show()
-
-    x=y=np.arange(0,2*np.pi,np.pi/10)
-    i = 0
-    fig, axs = plt.subplots(2,2)
-    for ax in axs.ravel():
-        X, Y = np.meshgrid(x, y)
-        Z = ShearModulus(X,Y,i*np.pi/2,Sij)
-        cs = ax.contourf(X, Y, Z, cmap=cx2, origin='lower')
-        cset = ax.contour(Z,np.arange(np.amin(Z),np.amax(Z),10),linewidths=2,cmap=cx2,extent=(0,6,0,6),origin='lower')
-        ax.locator_params(nbins=4)
-        i = i + 1
-    if show:
-        plt.show()
-    return [path+'YoungsModulus.eps', path+'LinearCompress.eps']
+    theta, phi, E, beta, G = directional_maps(Sij)
+    outdir = Path(outdir)
+    caveats = ["Directional quantities from the single-crystal compliance S = C^-1 in Voigt order, with the direction "
+               "n = (sin(theta) cos(phi), sin(theta) sin(phi), cos(theta)) in the Cartesian frame of the OUTCAR.",
+               "Shear modulus G(n, m) for shear plane normal n and shear direction m rotated by chi about n.",
+               "Linear compressibility beta(n) = S_ijkk n_i n_j, in 1/TPa."]
+    out = []
+    for name, stem in style.variants(style_choice, outdir / "YoungsModulus"):
+        with style.use(name):
+            fig, ax = style.figure("single", aspect=0.62)
+            _map(ax, phi, theta, E, r"Young's modulus $E$ (GPa)", fig)
+            ax.set_title(f"min {E.min():.1f}, max {E.max():.1f} GPa", loc="left", fontsize="x-small", color=style.MUTED)
+            out += style.save(fig, stem, TOOL_ID, __file__, argv, inputs, caveats)
+    for name, stem in style.variants(style_choice, outdir / "LinearCompress"):
+        with style.use(name):
+            fig, ax = style.figure("single", aspect=0.62)
+            _map(ax, phi, theta, beta * 1000, r"Linear compressibility $\beta$ (TPa$^{-1}$)", fig)
+            out += style.save(fig, stem, TOOL_ID, __file__, argv, inputs, caveats)
+    for name, stem in style.variants(style_choice, outdir / "ShearModulus"):
+        with style.use(name):
+            fig, axes = style.figure("double", aspect=0.55, nrows=2, ncols=2, sharex=True, sharey=True)
+            for ax, (chi, Z), lab in zip(axes.flat, G.items(), "abcd"):
+                _map(ax, phi, theta, Z, r"$G$ (GPa)", fig)
+                ax.set_title(rf"({lab}) $\chi$ = {chi / np.pi:.2g}$\pi$", loc="left", fontsize="small")
+            for ax in axes[0]:
+                ax.set_xlabel("")
+            for ax in axes[:, 1]:
+                ax.set_ylabel("")
+            out += style.save(fig, stem, TOOL_ID, __file__, argv, inputs, caveats)
+    return out
 
 
 ASSUMPTIONS = [
@@ -273,6 +274,7 @@ def main(argv=None):
     p.add_argument("--directional", action="store_true",
                    help="also make the directional Young's modulus, linear compressibility and shear maps")
     p.add_argument("--show", action="store_true", help="open the directional maps in a window")
+    p.add_argument("--style", choices=[*style.STYLES, "both"], default="editorial", help="figure style of the maps")
     add_json_argument(p)
     a = p.parse_args(argv)
     outdir = Path(a.outdir) if a.outdir else Path(a.outcar).resolve().parent
@@ -298,7 +300,13 @@ def main(argv=None):
 
     outputs = [outdir / 'Cij.csv', outdir / 'output.csv']
     if a.directional:
-        outputs += directional_plots(np.linalg.inv(Cij), outdir, show=a.show)
+        import matplotlib
+        if not a.show:
+            matplotlib.use("Agg")
+        outputs += directional_plots(np.linalg.inv(Cij), outdir, a.style, argv, [a.outcar])
+        if a.show:
+            import matplotlib.pyplot as plt
+            plt.show()
 
     if a.json_out:
         write_summary(a.json_out, TOOL_ID, __file__,
