@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from compmattools.compat import trapezoid
+
 import compmattools
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -123,7 +125,7 @@ def test_bond_histogram_first_shell(tmp_path, lattice, a, z, dist):
     d1 = dist(a)
     x, data = rd.getDistances(s, 0.03, 4000, 0.5, 1.1 * d1, outfile=tmp_path / "d.dat")
     (h,) = data.values()
-    assert np.trapz(h, x) == pytest.approx(len(s) * z / 2, rel=1e-3)
+    assert trapezoid(h, x) == pytest.approx(len(s) * z / 2, rel=1e-3)
     assert x[np.argmax(h)] == pytest.approx(d1, abs=2 * (x[1] - x[0]))
 
 
@@ -137,7 +139,7 @@ def test_bond_angle_tetrahedral(tmp_path):
     s = AseAtomsAdaptor.get_structure(bulk("C", "diamond", a=3.567, cubic=True).repeat((2, 2, 2)))
     x, h = rd.getAngles(s, 0.2, 4000, 100, 120, 1.7, "C", "C", outfile=tmp_path / "a.dat")
     assert x[np.argmax(h)] == pytest.approx(np.degrees(np.arccos(-1 / 3)), abs=0.02)
-    assert np.trapz(h, x) == pytest.approx(len(s) * 6, rel=1e-3)
+    assert trapezoid(h, x) == pytest.approx(len(s) * 6, rel=1e-3)
 
 
 # ----------------------------------------------------------------------------- charge partition
@@ -299,7 +301,7 @@ def test_lorentzian_spectrum_area():
 
     f, I = np.array([1000.0, 1500.0]), np.array([2.0, 3.0])
     x = np.linspace(-1e5, 1e5, 4_000_001)
-    area = np.trapz(lorentzian_spectrum(f, I, x, 15.0), x)
+    area = trapezoid(lorentzian_spectrum(f, I, x, 15.0), x)
     assert area == pytest.approx(I.sum(), rel=1e-3)
 
 

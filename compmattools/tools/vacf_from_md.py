@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import io
+from ..compat import trapezoid
 from ..provenance import add_json_argument, write_provenance, write_summary
 
 TOOL_ID = "vacf_from_md"
@@ -110,7 +111,7 @@ def main(argv=None):
         np.savetxt(f, np.c_[t, c], header=f"time_fs  VACF_m2_s2 ({sp}, {int(m.sum())} atoms, {len(frames)} frames, dt {dt} fs)")
         write_provenance(f, TOOL_ID, __file__, argv, [a.trajectory])
         outputs.append(f)
-        D = float(np.trapz(c, dx=dt * 1e-15) / 3 * 1e4)
+        D = float(trapezoid(c, dx=dt * 1e-15) / 3 * 1e4)
         results[sp] = {"n_atoms": int(m.sum()), "VACF0_m2_s2": float(c[0]), "D_running_integral_cm2_s": D}
         print(f"{sp}: {int(m.sum())} atoms, <v^2> = {c[0]:.4g} m^2/s^2, Green-Kubo integral to {t[-1]:g} fs: D = {D:.4g} cm^2/s -> {f}")
     if a.json_out:

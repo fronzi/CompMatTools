@@ -10,6 +10,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from compmattools.compat import trapezoid
+
 from compmattools import io
 
 ase = pytest.importorskip("ase")
@@ -57,7 +59,7 @@ def test_broadened_dos_counts_states():
     (k-point weights sum to 1). Analytic property; checked on the real SIESTA file."""
     ev = io.read_eigenvalues(need("siesta/siesta.EIG"))
     E, d = io.broadened_dos(ev, sigma=0.2, npts=20000)
-    assert np.trapz(d[0], E) == pytest.approx(ev.energies.shape[2], rel=1e-4)
+    assert trapezoid(d[0], E) == pytest.approx(ev.energies.shape[2], rel=1e-4)
 
 
 def test_level_groups_detect_kramers_pairs():
