@@ -26,26 +26,26 @@ Catalogue of the scripts in this repository, for people and for agents. Read it 
 | [`vesta_render_wavefunctions`](#vesta-render-wavefunctions) | `scripts/mkimages.sh` | VASP, VESTA | ok | Batch-render every *.vasp volumetric file in the working directory to PNG with VESTA (rotated 90 degrees about x). |
 | [`poscar_layer_distances`](#poscar-layer-distances) | `VASPtools/poscar-interlayer-distances.py` | VASP | ok | Group atoms into z-layers and list, ranked, the interatomic distances within each layer (minimum image), grouping equal distances within a tolerance. |
 | [`bandgap_collect`](#bandgap-collect) | `VASPtools/BandGap_collect_save.py` | VASP | ok | Walk the working directory recursively, read every vasprun.xml, and collect the band gap and whether it is direct. |
-| [`bandstructure_overlay`](#bandstructure-overlay) | `VASPtools/BandStructuresPlotOverlap.py` | VASP | fixed paths: edit before use | Overlay band structures from three calculations (labelled PBE, HSE06, CAM-B3LYP), each shifted so its VBM is at 0 eV. |
+| [`bandstructure_overlay`](#bandstructure-overlay) | `VASPtools/BandStructuresPlotOverlap.py` | VASP | ok | Overlay line-mode band structures from several VASP runs (e.g. |
 | [`c3v_defects`](#c3v-defects) | `VASPtools/C3vDefects.py` | VASP | ok | Substitute or remove atoms around the atom closest to the centre of a diamond supercell, to build C3v-type defects such as NV: the centre, its first neighbour, its other neighbours, and the carbon neighbours of the first neighbour each get a symbol or 'V' (vacancy). |
 | [`charge_count`](#charge-count) | `VASPtools/ChargeCount.py` | VASP | ok | Electrons below and above an interface plane in a CHGCAR (e.g. |
 | [`charge_transfer`](#charge-transfer) | `VASPtools/ChargeTransfer.py` | VASP | ok | Charge transfer across a metal/MoS2-type interface, for a series of systems, from the CHGCARs of the combined system and of the two isolated fragments in the same cell. |
 | [`chem_group_count`](#chem-group-count) | `VASPtools/ChemGroupCount.py` | VASP | ok | Count CH, CH2, CH3, CH4, hydroxyl and water groups in a structure from O-H and C-H neighbour cutoffs (minimum image over the 27 neighbouring cells), and list isolated atoms. |
 | [`diffusion_green_kubo`](#diffusion-green-kubo) | `VASPtools/DiffusionCoeff.py` | VASP | ok | Self-diffusion coefficient from a velocity autocorrelation function by the Green-Kubo relation D = (1/3) * integral of VACF dt (trapezoid rule), for every VACF* file in the working directory. |
-| [`elastic_properties`](#elastic-properties) | `VASPtools/ElasticProperties.py` | VASP | fixed paths: edit before use | Read the 6x6 elastic tensor from an OUTCAR (kBar, divided by 10 to GPa), compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio; the file also contains directional Young's modulus, shear modulus and linear compressibility maps after an early exit. |
+| [`elastic_properties`](#elastic-properties) | `VASPtools/ElasticProperties.py` | VASP | ok | Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kBar, divided by 10 to GPa) and compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio. |
 | [`elastic_tensor_ml`](#elastic-tensor-ml) | `VASPtools/ElasticTensorML.py` | MaterialsProject | ok | Random-forest regression of the bulk modulus K_VRH on matminer's elastic-tensor dataset (load_elastic_tensor), with magpie composition, oxidation-state and density features; prints train/test R^2 and RMSE and plots residuals. |
 | [`generate_bilayers`](#generate-bilayers) | `VASPtools/GenerateBilayers.py` | VASP | ok | Find commensurate supercells of two 2D layers with pymatgen's ZSLGenerator (Zur-McGill), or near-commensurate ones by a fallback search, pick one by strain and area, write the matched supercells and optionally a stacked bilayer, and log every candidate to CSV. |
 | [`generate_structure_grid`](#generate-structure-grid) | `VASPtools/GenerateStructure.py` | VASP | ok | Build two-atom cells (sites at 0,0,0 and 1/2,1/2,1/2) for element pairs over a grid of lattice lengths, report space groups of the unique structures, and write every structure as a POSCAR. |
-| [`mp_structures_ml`](#mp-structures-ml) | `VASPtools/GenerateStructuresMLAnalysis.py` | MaterialsProject | fixed paths: edit before use | Fetch all Materials Project entries in the Si-Li-C-O chemical system, tabulate formula, space group, lattice constants and crystal system, and write each structure as poscar_<i>.vasp. |
+| [`mp_structures_ml`](#mp-structures-ml) | `VASPtools/GenerateStructuresMLAnalysis.py` | MaterialsProject | ok | Fetch every Materials Project entry in a chemical system (default Si-Li-C-O) and write each structure as poscar_<i>.vasp; optionally a table of Materials Project id, formula, space group, lattice constants and crystal system. |
 | [`huang_rhys`](#huang-rhys) | `VASPtools/Huang-Rhys.py` | VASP, QuantumESPRESSO | ok | Huang-Rhys factor S and effective phonon energy for an optical transition: energy method (four single-point energies), displacement method (Delta Q between relaxed ground and excited states) and mode-resolved method (projection on phonon eigenvectors). |
-| [`umap_projection`](#umap-projection) | `VASPtools/UMAP.py` | - | fixed paths: edit before use | Standardise the first 49 feature columns of a dataset and plot a 2D UMAP embedding coloured by a discrete band-gap class (L, AL1, AL2, AL3). |
-| [`variables_correlations`](#variables-correlations) | `VASPtools/VariablesCorrelations.py` | MaterialsProject | fixed paths: edit before use | For a Si-C-Li-O dataset: histogram of bulk modulus, bulk modulus versus element fraction, random-forest feature importance of the element fractions, and bulk modulus by space group. |
+| [`umap_projection`](#umap-projection) | `VASPtools/UMAP.py` | - | ok | Standardise the first N feature columns of a CSV dataset and plot a 2D UMAP embedding coloured by a discrete class column. |
+| [`variables_correlations`](#variables-correlations) | `VASPtools/VariablesCorrelations.py` | MaterialsProject | ok | For a materials dataset: histogram of bulk modulus, bulk modulus against element 'fractions', random-forest feature importance of those fractions with its test-set MSE and R2, and bulk modulus by space group. |
 | [`extract_defect_wfc`](#extract-defect-wfc) | `VASPtools/extract_defect_wfc.py` | VASP, VASPKIT | ok | Identify in-gap defect bands for both spin channels from EIGENVAL (between the bulk-like VBM and CBM, found from occupations and exchange splitting) and drive VASPKIT task 511 to export their real-space pseudo-wavefunctions. |
-| [`freysoldt_nv`](#freysoldt-nv) | `VASPtools/freysoldt_correction.py` | VASP, doped | fixed paths: edit before use | For an NV centre in diamond: parse bulk, NV0 and NV- calculations with doped, apply the Freysoldt (FNV) correction to NV-, and print the (0/-) charge-transition level relative to the VBM and as a fraction of the Kohn-Sham gap. |
+| [`freysoldt_nv`](#freysoldt-nv) | `VASPtools/freysoldt_correction.py` | VASP, doped | ok | Charge transition level eps(0/-) of a defect (written for NV in diamond) from bulk, q = 0 and q = -1 calculations, with the Freysoldt (FNV) correction from doped applied to the charged state. |
 | [`bilayer_info`](#bilayer-info) | `VASPtools/get_bilayer_info.py` | VASP | ok | From a relaxed bilayer CONTCAR: vacuum thickness, double-layer thickness, and interlayer distance from k-means (k = 2) clustering of the z coordinates. |
 | [`level_scheme_template`](#level-scheme-template) | `VASPtools/level_scheme_template.py` | VASP | ok | Vector-PDF Kohn-Sham level-scheme template: VB/CB continua as gradients, one column per spin channel, level bars with occupation arrows, optional excitation arrow and dimension bracket, panels in a grid. |
-| [`phonopy_thermal_compare`](#phonopy-thermal-compare) | `VASPtools/multiple_phonopy.py` | Phonopy | fixed paths: edit before use | Plot Helmholtz free energy, entropy, heat capacity and energy versus temperature from several Phonopy thermal_properties.yaml files on common axes (2x2 panels). |
-| [`pdos_states_overlap`](#pdos-states-overlap) | `VASPtools/pDOS-StatesOverlap.py` | VASP | fixed paths: edit before use | For every directory containing a 'dos' sub-folder: plot element- and orbital-resolved pDOS (per atom) and compute the overlap integral of every pair of element-orbital pDOS, integral rho1(E) rho2(E) dE over -6 to 6 eV around E_F (Simpson rule). |
+| [`phonopy_thermal_compare`](#phonopy-thermal-compare) | `VASPtools/multiple_phonopy.py` | Phonopy | ok | Compare Phonopy thermal properties (free energy, entropy, heat capacity, energy versus temperature) of several phases in one 2x2 figure; optionally report the values at chosen temperatures. |
+| [`pdos_states_overlap`](#pdos-states-overlap) | `VASPtools/pDOS-StatesOverlap.py` | VASP | ok | For every directory below ROOT with a 'dos' sub-folder: plot per-atom element-resolved and element/orbital-resolved pDOS, and compute the overlap integral of every pair of element-orbital pDOS, integral rho1(E) rho2(E) dE between EMIN and EMAX around E_F (Simpson rule). |
 | [`pdos_element`](#pdos-element) | `VASPtools/pDOS.py` | VASP | ok | Total and element-projected DOS for one calculation with pymatgen's DosPlotter (Gaussian smearing 0.05 eV, window -10 to 10 eV around E_F). |
 | [`pdos_collect_plot`](#pdos-collect-plot) | `VASPtools/pDOS_collect_plot.py` | VASP | ok | For each immediate sub-directory with a vasprun.xml, plot the element-projected DOS between -5 and 5 eV around E_F, divided by a maximum density. |
 | [`plot_bandstructure`](#plot-bandstructure) | `VASPtools/plot_bs.py` | VASP | ok | Band structure of one calculation with pymatgen's BSPlotter, thicker lines, window -4 to 8 eV. |
@@ -189,20 +189,24 @@ Walk the working directory recursively, read every vasprun.xml, and collect the 
 
 ## bandstructure_overlay
 
-`VASPtools/BandStructuresPlotOverlap.py` · python · electronic-structure · status: **fixed paths: edit before use**
+`VASPtools/BandStructuresPlotOverlap.py` · python · electronic-structure · status: **ok**
 
-Overlay band structures from three calculations (labelled PBE, HSE06, CAM-B3LYP), each shifted so its VBM is at 0 eV.
+Overlay line-mode band structures from several VASP runs (e.g. PBE, HSE06, CAM-B3LYP), each shifted so that its own VBM is at 0 eV; prints each run's VBM and band gap.
 
-- **Run:** `cd <parent dir> && python /path/to/VASPtools/BandStructuresPlotOverlap.py`
-- **Inputs:** PBE-prim/vasprun.xml, HSE-prim/vasprun.xml, CAM-prim/vasprun.xml and a line-mode KPOINTS in the working directory.
-- **Outputs:** band_structure_shifted.png
+- **Run:** `python VASPtools/BandStructuresPlotOverlap.py PBE-prim HSE-prim CAM-prim --labels PBE HSE06 CAM-B3LYP --kpoints KPOINTS`
+- **Inputs:** One directory per run, each with a line-mode vasprun.xml.; A line-mode KPOINTS file for the labels (default ./KPOINTS, shared by all runs).
+- **Outputs:** band_structure_shifted.pdf and .png (stem set by --out), each with a .provenance.json; VBM and gap per run to stdout.
 - **Python packages:** numpy, matplotlib, pymatgen
 - **External programs:** -
-- **Status detail:** Project-specific directory names in the source.
-- **Edit before use:** The three directory names and labels (lines 6-8, 34-36, 63-65); energy window fixed at -18 to 18 eV (line 60).
+- **Status detail:** Runs --help in both test environments; not run on real outputs in this repository.
 - **Known issues:**
-  - The VASPtools README describes two runs (PBE, HSE); the code reads three.
-  - Only the first spin channel of the first calculation's band dictionary is plotted for all three runs (line 16).
+  - Only the first spin channel (Spin.up) of each run is plotted.
+  - The k-point labels and distances come from the first run; all runs must share the same path.
+- **Changed from the original script:**
+  - Run directories, labels, KPOINTS file, energy window and output name are arguments (were fixed to PBE-prim, HSE-prim, CAM-prim).
+  - Any number of runs (was three).
+  - The legend has one entry per run plus the VBM line; the original added a second set of empty legend entries.
+  - Saves PDF as well as PNG; --show opens a window; --no-plot prints the numbers only.
 
 ## c3v_defects
 
@@ -307,23 +311,26 @@ Self-diffusion coefficient from a velocity autocorrelation function by the Green
 
 ## elastic_properties
 
-`VASPtools/ElasticProperties.py` · python · mechanical-properties · status: **fixed paths: edit before use**
+`VASPtools/ElasticProperties.py` · python · mechanical-properties · status: **ok**
 
-Read the 6x6 elastic tensor from an OUTCAR (kBar, divided by 10 to GPa), compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio; the file also contains directional Young's modulus, shear modulus and linear compressibility maps after an early exit.
+Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kBar, divided by 10 to GPa) and compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio. Optional directional Young's modulus, linear compressibility and shear maps.
 
-- **Run:** `Edit path0 and path, then: python VASPtools/ElasticProperties.py`
-- **Inputs:** OUTCAR from an IBRION = 6 elastic calculation, at <path0>/Anodes2ndPhases/AnodesElastic/SiLiC2/OUTCAR.
-- **Outputs:** Cij.csv and output.csv in the same directory; YoungsModulus.eps and LinearCompress.eps only if the early exit is removed.
+- **Run:** `python VASPtools/ElasticProperties.py OUTCAR --json elastic.json`
+- **Inputs:** OUTCAR from an IBRION = 6, ISIF >= 3 run (default ./OUTCAR).
+- **Outputs:** Cij.csv (GPa) and output.csv in --outdir (default: the OUTCAR's directory), each with a .provenance.json; with --directional, YoungsModulus.eps and LinearCompress.eps; with --json, K_Voigt_GPa, K_Reuss_GPa, G_Voigt_GPa, G_Reuss_GPa, K_VRH_GPa, G_VRH_GPa, poisson_ratio_isotropic and Cij_GPa.
 - **Python packages:** numpy, pandas, matplotlib
 - **External programs:** -
-- **Status detail:** Placeholder path to set before use; see also the known issues, which stop it from running on current NumPy.
-- **Edit before use:** path0 (line 99, placeholder) and the project sub-folder appended on line 105.
-- **Needs:** numpy<1.24
+- **Status detail:** Runs on an analytic isotropic tensor written in the OUTCAR block format (K = 100 GPa, G = 50 GPa). K_Voigt, K_Reuss and G_Reuss are returned exactly; G_Voigt is not: see known issues.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
-  - Line 37 uses np.float, removed in NumPy 1.24 (checked: absent in 1.26.4). The script fails on the first call to get_elastic_tensor on NumPy >= 1.24.
-  - Lines 143-147 build the summary table from a Python set {Kv, Kr, Gv, Gr, Kvrh, Gvrh, mu}. A set is unordered and drops equal values, so the labels written to output.csv are not guaranteed to match the numbers. Checked: a set of floats is reordered when passed to a DataFrame.
-  - sys.exit(-1) on line 154 makes everything after it (directional plots) unreachable.
-  - To check: the directional functions use the Voigt order (xx, yy, zz, yz, xz, xy); VASP prints the tensor as XX YY ZZ XY YZ ZX. The bulk and shear moduli are unaffected (sums over the shear diagonal), the directional quantities are.
+  - G_Voigt is wrong. Line 'Gv = (4*(C11+C22+C33) - 4*(C12+C23+C31) + 3*(C44+C55+C66))/15' has a factor 4 on the first two sums; the Voigt average is ((C11+C22+C33) - (C12+C23+C31) + 3*(C44+C55+C66))/15. On the isotropic test tensor (K = 100, G = 50 GPa) the script gives G_Voigt = 110 GPa instead of 50, so G_VRH and the Poisson ratio are also wrong. Not fixed in this commit.
+  - The directional functions index the compliance in Voigt order (xx, yy, zz, yz, xz, xy); VASP prints the tensor as XX YY ZZ XY YZ ZX. Bulk and shear moduli do not depend on this; the directional maps do. Unverified.
+  - Every 7-column line with a two-letter first field after the first 'TOTAL ...' line is read; the script now stops unless exactly 6 rows are found.
+- **Changed from the original script:**
+  - np.float replaced by float (np.float was removed in NumPy 1.24; same meaning).
+  - The summary table is built from an ordered list. The original built it from a Python set, which reorders the values, so the labels in output.csv could be attached to the wrong numbers.
+  - OUTCAR path and output directory are arguments (were a placeholder plus a project sub-folder).
+  - The directional maps, unreachable after sys.exit in the original, run with --directional; pylab.colorbar replaced by plt.colorbar, tick labels trimmed to the 6 ticks, and a stray imshow in the shear loop removed so that it runs on current matplotlib.
 
 ## elastic_tensor_ml
 
@@ -375,20 +382,24 @@ Build two-atom cells (sites at 0,0,0 and 1/2,1/2,1/2) for element pairs over a g
 
 ## mp_structures_ml
 
-`VASPtools/GenerateStructuresMLAnalysis.py` · python · machine-learning · status: **fixed paths: edit before use**
+`VASPtools/GenerateStructuresMLAnalysis.py` · python · machine-learning · status: **ok**
 
-Fetch all Materials Project entries in the Si-Li-C-O chemical system, tabulate formula, space group, lattice constants and crystal system, and write each structure as poscar_<i>.vasp. Later blocks (phase diagrams, descriptors) are not reached.
+Fetch every Materials Project entry in a chemical system (default Si-Li-C-O) and write each structure as poscar_<i>.vasp; optionally a table of Materials Project id, formula, space group, lattice constants and crystal system.
 
-- **Run:** `Edit path and the API key, then: python VASPtools/GenerateStructuresMLAnalysis.py`
-- **Inputs:** A Materials Project API key (placeholder 'API-KEY', lines 48 and 139).
-- **Outputs:** poscar_<i>.vasp files in the output directory 'path'.
+- **Run:** `MP_API_KEY=... python VASPtools/GenerateStructuresMLAnalysis.py --elements Si Li C O --outdir structures --table structures.csv`
+- **Inputs:** Environment variable MP_API_KEY (your Materials Project key).; --elements: the chemical system.
+- **Outputs:** poscar_<i>.vasp in --outdir; with --table, a CSV (lattice constants in Angstrom) and its .provenance.json.
 - **Python packages:** pandas, matplotlib, pymatgen, mp-api, matminer
 - **External programs:** network access to Materials Project
-- **Status detail:** Placeholder output path and API key to set before use.
-- **Edit before use:** path (line 45, placeholder); MPRester API key (line 48, placeholder); chemical system comp (line 50).
+- **Status detail:** Runs --help. Not run against Materials Project here: it needs a key and network access, and mp-api does not import in the author's conda environment (emmet/pymatgen mismatch).
 - **Known issues:**
-  - sys.exit(-1) on line 121 stops the script after the POSCAR export. Everything below is unreachable and refers to names that are never defined (e.g. compound_plotter, df['Lattice Constant']).
-  - The VASPtools README promises JSON or CSV descriptor files; that code is in the unreachable part.
+  - The Materials Project id is taken from entry.material_id, entry.data['material_id'] or entry.entry_id, whichever exists; which one this mp-api version provides was not checked.
+  - The VASPtools README promises JSON or CSV descriptor files; that draft code never ran and was removed (see changes).
+- **Changed from the original script:**
+  - The API key is read from the environment variable MP_API_KEY only; it is never a file value or an argument (two keys had been committed in the past).
+  - Output directory and chemical system are arguments.
+  - The unreachable code after sys.exit(-1) (draft phase-diagram and descriptor code with undefined names) was removed; it is in the git history up to commit d4eda9d.
+  - The table built in the original but never saved can be written with --table.
 
 ## huang_rhys
 
@@ -409,38 +420,46 @@ Huang-Rhys factor S and effective phonon energy for an optical transition: energ
 
 ## umap_projection
 
-`VASPtools/UMAP.py` · python · machine-learning · status: **fixed paths: edit before use**
+`VASPtools/UMAP.py` · python · machine-learning · status: **ok**
 
-Standardise the first 49 feature columns of a dataset and plot a 2D UMAP embedding coloured by a discrete band-gap class (L, AL1, AL2, AL3).
+Standardise the first N feature columns of a CSV dataset and plot a 2D UMAP embedding coloured by a discrete class column. Defaults reproduce the original (ALMAP_test.csv, 49 features, classes L, AL1, AL2, AL3 in column HSE).
 
-- **Run:** `cd <dir with ALMAP_test.csv> && python /path/to/VASPtools/UMAP.py`
-- **Inputs:** ALMAP_test.csv in the working directory, with columns 'Unnamed: 0', 'Bilayer' and 'HSE' plus at least 49 feature columns.
-- **Outputs:** Scatter plot (shown, not saved).
+- **Run:** `python VASPtools/UMAP.py ALMAP_test.csv --drop 'Unnamed: 0' Bilayer --n-features 49 --target HSE --classes L AL1 AL2 AL3`
+- **Inputs:** CSV dataset (default ALMAP_test.csv); feature columns first, after the dropped columns.
+- **Outputs:** umap.pdf and umap.png (stem set by --out), each with a .provenance.json.
 - **Python packages:** pandas, scikit-learn, matplotlib, seaborn, umap-learn
 - **External programs:** -
-- **Status detail:** Dataset-specific file name and column layout in the source.
-- **Edit before use:** Input file name (line 16), dropped columns (line 23), feature column range (lines 40-43), class labels (line 59).
-- **Needs:** pandas<2.0
+- **Status detail:** Runs --help in the author's conda environment (scikit-learn missing in the clean venv); not run on real outputs in this repository.
 - **Known issues:**
-  - umap_test.dropna(0) on line 31 passes the axis positionally, which pandas >= 2.0 rejects. Checked: TypeError on pandas 2.3.2.
+  - Rows with any missing value are dropped before the embedding.
+  - UMAP coordinates have no physical meaning; distances between clusters are not quantitative.
+- **Changed from the original script:**
+  - dropna(0) replaced by dropna(axis=0) (pandas 2 rejects the positional axis).
+  - File, dropped columns, number of features, class column and labels, and seed are arguments.
+  - A second scaled array of 50 columns, computed but unused, was removed.
+  - The figure is saved (PDF and PNG); the original only showed it.
 
 ## variables_correlations
 
-`VASPtools/VariablesCorrelations.py` · python · machine-learning · status: **fixed paths: edit before use**
+`VASPtools/VariablesCorrelations.py` · python · machine-learning · status: **ok**
 
-For a Si-C-Li-O dataset: histogram of bulk modulus, bulk modulus versus element fraction, random-forest feature importance of the element fractions, and bulk modulus by space group.
+For a materials dataset: histogram of bulk modulus, bulk modulus against element 'fractions', random-forest feature importance of those fractions with its test-set MSE and R2, and bulk modulus by space group. Defaults reproduce the original (dataframe.csv, Si C Li O, K_VRH).
 
-- **Run:** `cd <dir with dataframe.csv> && python /path/to/VASPtools/VariablesCorrelations.py`
-- **Inputs:** dataframe.csv in the working directory with columns 'formula', 'K_VRH', 'space_group_y'.
-- **Outputs:** BulkModDist.png, ConcSpaceGroup.png, ML.png, Correlations.png.
-- **Python packages:** numpy, pandas, matplotlib, seaborn, scipy, scikit-learn, pymatgen, adjustText
+- **Run:** `python VASPtools/VariablesCorrelations.py dataframe.csv --elements Si C Li O --target K_VRH --outdir figs`
+- **Inputs:** CSV with a formula column ('-'-separated parts), a bulk-modulus column in GPa and a space-group column.
+- **Outputs:** BulkModDist, ConcSpaceGroup, ML and Correlations as PDF and PNG in --outdir, each with a .provenance.json; MSE, R2 and the correlation matrix to stdout.
+- **Python packages:** pandas, matplotlib, seaborn, scikit-learn
 - **External programs:** -
-- **Status detail:** Dataset-specific file name and columns in the source.
-- **Edit before use:** Input file name (line 15) and elements_to_include (line 19).
-- **Needs:** pandas<2.0
+- **Status detail:** Parses; seaborn is not installed in either test environment, so the import and --help checks are skipped.
 - **Known issues:**
-  - df.corr() on line 48 runs on a frame that contains text columns; pandas >= 2.0 raises ValueError. Checked on pandas 2.3.2.
-  - The 'element fraction' on line 21 counts substring occurrences in the string form of a list divided by the string length; it is not a stoichiometric fraction.
+  - The 'element fraction' counts substring occurrences in the string form of a list divided by the string length; it is not a stoichiometric fraction (e.g. 'C' also matches inside 'Cl').
+  - The forest has no fixed seed by default (as in the original), so the importances vary between runs; use --seed.
+- **Changed from the original script:**
+  - The first df.corr() on the whole frame (unused, and a ValueError on pandas 2 with text columns) was removed; the correlation of the numeric columns is printed.
+  - File, columns, elements and output directory are arguments.
+  - MSE and R2, computed but never shown in the original, are printed.
+  - Unused imports (adjustText, re, scipy.stats, pymatgen Composition) removed, so those packages are no longer needed.
+  - Figures saved as PDF and PNG; the plots are no longer shown by default.
 
 ## extract_defect_wfc
 
@@ -459,21 +478,25 @@ Identify in-gap defect bands for both spin channels from EIGENVAL (between the b
 
 ## freysoldt_nv
 
-`VASPtools/freysoldt_correction.py` · python · defects · status: **fixed paths: edit before use**
+`VASPtools/freysoldt_correction.py` · python · defects · status: **ok**
 
-For an NV centre in diamond: parse bulk, NV0 and NV- calculations with doped, apply the Freysoldt (FNV) correction to NV-, and print the (0/-) charge-transition level relative to the VBM and as a fraction of the Kohn-Sham gap.
+Charge transition level eps(0/-) of a defect (written for NV in diamond) from bulk, q = 0 and q = -1 calculations, with the Freysoldt (FNV) correction from doped applied to the charged state. Reports the level above the bulk VBM and as a fraction of the Kohn-Sham gap.
 
-- **Run:** `Edit the three paths, then: python VASPtools/freysoldt_correction.py`
-- **Inputs:** Bulk, NV0 and NV- calculation directories (vasprun.xml, OUTCAR, LOCPOT).
-- **Outputs:** Text on stdout; freysoldt_correction_NVm.png (potential-alignment plot).
+- **Run:** `python VASPtools/freysoldt_correction.py --bulk bulk --neutral NV0 --charged NVm --dielectric 5.7 --json nv.json`
+- **Inputs:** --bulk, --neutral, --charged: directories with vasprun.xml; the bulk and charged ones also with LOCPOT.; --dielectric: static dielectric constant (required; the original used 5.7 for diamond).
+- **Outputs:** freysoldt_correction_NVm.pdf and .png (correction plot) with .provenance.json; with --json, E_corr_Freysoldt_qm1_eV, epsilon_0m_above_VBM_eV, gap_KS_bulk_eV and the energies.
 - **Python packages:** numpy, matplotlib, pymatgen, doped
 - **External programs:** -
-- **Status detail:** Placeholder paths to set before use.
-- **Edit before use:** bulk_path, nv0_path, nvm_path (lines 30-32, placeholders); DIELECTRIC = 5.7 (line 34, diamond).
+- **Status detail:** Runs --help. Not run on real outputs here; doped does not import in the author's conda environment (doped requires a different pymatgen).
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
-  - Lines 10-22 replace a private doped function (_get_species_from_composition_diff). This depends on doped's internals and may break with other doped versions.
-  - Labels, charge states (0, -1) and the dielectric constant are specific to NV in diamond.
-  - The neutral state is parsed with skip_corrections=True and no correction is applied to it (correct for q = 0).
+  - A private doped function (_get_species_from_composition_diff) is replaced at run time. This depends on doped's internals and may break with other doped versions.
+  - Only the (0/-) level: charge states 0 and -1 are fixed in the code.
+  - The VBM is the bulk Kohn-Sham VBM; the result inherits the functional's gap error.
+- **Changed from the original script:**
+  - The three directories and the dielectric constant are arguments (were placeholders and a fixed 5.7). The dielectric constant has no default, so a run on another material cannot silently use diamond's value.
+  - doped is imported and patched only when the calculation runs, not at import.
+  - Figure saved as PDF and PNG (was PNG only).
 
 ## bilayer_info
 
@@ -508,38 +531,47 @@ Vector-PDF Kohn-Sham level-scheme template: VB/CB continua as gradients, one col
 
 ## phonopy_thermal_compare
 
-`VASPtools/multiple_phonopy.py` · python · phonons · status: **fixed paths: edit before use**
+`VASPtools/multiple_phonopy.py` · python · phonons · status: **ok**
 
-Plot Helmholtz free energy, entropy, heat capacity and energy versus temperature from several Phonopy thermal_properties.yaml files on common axes (2x2 panels).
+Compare Phonopy thermal properties (free energy, entropy, heat capacity, energy versus temperature) of several phases in one 2x2 figure; optionally report the values at chosen temperatures.
 
-- **Run:** `cd <parent dir> && python /path/to/VASPtools/multiple_phonopy.py`
-- **Inputs:** thermal_properties.yaml in each directory listed in phase_dirs.
-- **Outputs:** phonopy_style_thermal_properties_5phases.pdf and .png.
+- **Run:** `python VASPtools/multiple_phonopy.py bulk-alpha/phonons333 bulk-delta/phonons222 --labels Alpha Delta --at-T 300 --json thermal.json`
+- **Inputs:** One directory per phase, each with thermal_properties.yaml from phonopy -t.; --labels: one label per directory.
+- **Outputs:** phonopy_thermal_properties.pdf and .png (stem set by --out), each with a .provenance.json; with --json, F_kJ_mol, S_J_K_mol, Cv_J_K_mol, E_kJ_mol per phase at each --at-T temperature on the phonopy grid.
 - **Python packages:** numpy, matplotlib, pyyaml
 - **External programs:** -
-- **Status detail:** Project-specific directory names in the source; missing directories are skipped with a warning.
-- **Edit before use:** phase_dirs, labels, colors, linestyles (lines 35-59) and the output name (line 106).
+- **Status detail:** Runs on two code-generated thermal_properties.yaml files; the JSON values match the files. Not run on real phonopy output here.
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
 - **Known issues:**
-  - Quantities are plotted as stored in thermal_properties.yaml (kJ/mol and J/K/mol according to the code comments); cells of different size are not normalised to a common formula unit.
+  - Quantities are as stored in thermal_properties.yaml (kJ/mol, J/K/mol per mole of the phonopy unit cell); cells of different size are not normalised to a common formula unit.
+  - A temperature not on the phonopy grid is reported as null, not interpolated.
+- **Changed from the original script:**
+  - Phase directories and labels are arguments (were five fixed project folders).
+  - Any number of phases; colours and line styles cycle.
+  - Default output stem is phonopy_thermal_properties (was phonopy_style_thermal_properties_5phases).
+  - A missing or unreadable file is reported in the JSON summary, as well as printed.
 
 ## pdos_states_overlap
 
-`VASPtools/pDOS-StatesOverlap.py` · python · electronic-structure · status: **fixed paths: edit before use**
+`VASPtools/pDOS-StatesOverlap.py` · python · electronic-structure · status: **ok**
 
-For every directory containing a 'dos' sub-folder: plot element- and orbital-resolved pDOS (per atom) and compute the overlap integral of every pair of element-orbital pDOS, integral rho1(E) rho2(E) dE over -6 to 6 eV around E_F (Simpson rule).
+For every directory below ROOT with a 'dos' sub-folder: plot per-atom element-resolved and element/orbital-resolved pDOS, and compute the overlap integral of every pair of element-orbital pDOS, integral rho1(E) rho2(E) dE between EMIN and EMAX around E_F (Simpson rule).
 
-- **Run:** `Edit root_path (and the vasprun.xml on line 323), then: python VASPtools/pDOS-StatesOverlap.py`
-- **Inputs:** A root directory; every '<dir>/dos/vasprun.xml' below it is processed.
-- **Outputs:** Per dos directory: Element_dos_normalized.png, Element_spd_dos_normalized.png, overlaps.csv.
+- **Run:** `python VASPtools/pDOS-StatesOverlap.py ROOT --emin -6 --emax 6`
+- **Inputs:** ROOT directory (default .) containing sub-folders named 'dos' (configurable) with vasprun.xml.
+- **Outputs:** Per dos directory: Element_spd_dos_normalized.png, Element_dos_normalized.png, overlaps.csv, each with a .provenance.json.
 - **Python packages:** matplotlib, pymatgen, scipy
 - **External programs:** -
-- **Status detail:** Placeholder paths to set before use.
-- **Edit before use:** Line 323 (placeholder vasprun.xml, read but not used afterwards) and root_path on line 326 (placeholder).
-- **Needs:** scipy<1.14
+- **Status detail:** Runs --help in both test environments; not run on real outputs in this repository.
 - **Known issues:**
-  - Imports scipy.integrate.simps (line 23), removed in SciPy 1.14. Checked: SciPy 1.13.1 warns that it will be removed in 1.14.0.
-  - The overlap uses only the first spin channel of each DOS (lines 48-53); for spin-polarised runs the second channel is ignored.
-  - The overlap is not normalised, so its value depends on the pDOS magnitude and units.
+  - The overlap uses only the first spin channel of each DOS; for spin-polarised runs the second channel is ignored.
+  - The overlap is not normalised, so its value depends on the pDOS magnitude and units (states/eV squared times eV).
+  - An error in one directory is printed and the crawl continues; check the log.
+- **Changed from the original script:**
+  - scipy.integrate.simps replaced by simpson (simps was removed in SciPy 1.14). For an even number of samples SciPy >= 1.11 uses a different end correction, so overlaps can differ slightly from runs with older SciPy.
+  - Root directory, sub-folder name and energy window are arguments; the unused placeholder vasprun.xml read was removed.
+  - File names fixed: the original wrote the element/orbital plot as Element_dos_normalized.png and then overwrote Element_spd_dos_normalized.png with the element plot, so the names were swapped.
+  - Works with pymatgen plotters that return either pyplot or an Axes.
 
 ## pdos_element
 

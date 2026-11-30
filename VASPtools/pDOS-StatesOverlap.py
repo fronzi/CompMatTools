@@ -4,11 +4,18 @@
 Created on Wed Sep 27 11:55:44 2023
 
 @author: marco
+
+For every directory below ROOT that contains a 'dos' sub-folder with vasprun.xml: plot
+per-atom element-resolved and element/orbital-resolved pDOS, and compute the overlap
+integral of every pair of element-orbital pDOS between EMIN and EMAX (eV from E_F).
+
+    python pDOS-StatesOverlap.py [ROOT] [--dos-subdir dos] [--emin -6 --emax 6]
 """
 
-
-
+import argparse
 import os
+import sys
+from pathlib import Path
 from pymatgen.io.vasp import Vasprun
 from pymatgen.electronic_structure.core import OrbitalType
 from pymatgen.electronic_structure.plotter import DosPlotter
@@ -16,18 +23,27 @@ from matplotlib.ticker import FormatStrFormatter
 import matplotlib.pyplot as plt
 import itertools
 import csv
-import warnings
-from pymatgen.io.vasp import Vasprun
 import traceback
 
-from scipy.integrate import simps
+try:
+    from compmattools.compat import plot_axes, simpson
+    from compmattools.provenance import write_provenance
+except ImportError:  # running from a clone without `pip install`, or with an older install
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
+        del sys.modules[_m]
+    from compmattools.compat import plot_axes, simpson
+    from compmattools.provenance import write_provenance
+
+TOOL_ID = "pdos_states_overlap"
+
 
 def overlap_integral(x, f, g):
     """
     Compute the overlap integral of two functions, f(x) and g(x),
     over the domain specified by x.
     """
-    return simps(f * g, x)
+    return simpson(f * g, x)
 
 def calculate_overlap(dos1, dos2, e_min=-6, e_max=6):
     """
@@ -51,14 +67,6 @@ def calculate_overlap(dos1, dos2, e_min=-6, e_max=6):
     # Get the densities for each DOS and filter them based on the energy range
     densities1 = dos1.densities[key1][indices]
     densities2 = dos2.densities[key2][indices]
-    
-    # Return the overlap integral for the filtered densities and energies
-    return overlap_integral(energies[indices], densities1, densities2)
-
-
-
-
-
     
     # Return the overlap integral for the filtered densities and energies
     return overlap_integral(energies[indices], densities1, densities2)
@@ -101,7 +109,8 @@ def calculate_all_overlaps(cdos, e_min=-6, e_max=6):
 
 
 
-def plot_version1(v, path):
+def plot_version1(v, path, e_min=-6, e_max=6):
+    """Element- and orbital-resolved pDOS per atom -> Element_spd_dos_normalized.png"""
     try:
         # Read the VASP output
         v = Vasprun(path + '/vasprun.xml')
@@ -122,14 +131,8 @@ def plot_version1(v, path):
         # Initialize variable to keep track of the maximum pDOS value
         max_pDOS = 0
 
-        # Define energy limits
-        e_min, e_max = -6, 6
-
         # Define a list of elements you want to plot; leave it empty to plot all elements
         selected_elements = []  # Add the elements you want to plot here
-
-        # Generate the plot with modified figure size
-        fig, ax = plt.subplots(figsize=(8, 6))
 
         # Loop through each element and add its normalized s, p, d DOS to the plotter
         for element in elements:
@@ -158,12 +161,8 @@ def plot_version1(v, path):
         # # Generate the plot
         # plt = plotter.get_plot(xlim=[e_min, e_max], ylim=[0, max_pDOS])
         # Generate the plot
-        plot_obj = plotter.get_plot(xlim=[e_min, e_max], ylim=[0, max_pDOS])
-        # Get the current axes again after generating the plot
-        ax = plot_obj.gca()
-
-        # Get the current axes again after generating the plot
-        ax = plt.gca()
+        ax = plot_axes(plotter.get_plot(xlim=[e_min, e_max], ylim=[0, max_pDOS]))
+        plot_obj = ax.figure
 
         # Modify tick size and labels
         ax.tick_params(axis='both', which='major', labelsize=30)
@@ -181,17 +180,17 @@ def plot_version1(v, path):
         plot_obj.tight_layout()
         # directory = os.path.dirname(vasprun_path)
  # Instead of directory, use the path
-        save_path = os.path.join(path, 'Element_dos_normalized.png')
+        save_path = os.path.join(path, 'Element_spd_dos_normalized.png')
         plot_obj.savefig(save_path, dpi=600)
-        
-        plot_obj.savefig(path + '/Element_spd_dos_normalized.png', dpi=600)
-        plt.close()  # Corrected from plot_obj.close()
+        write_provenance(save_path, TOOL_ID, __file__, None, [os.path.join(path, 'vasprun.xml')])
+        plt.close(plot_obj)
 
         
     except Exception as e:
         print(f"An error occurred in directory {path}: {e}")
 
-def plot_version2(vasprun_path):
+def plot_version2(vasprun_path, e_min=-6, e_max=6):
+    """Element-resolved pDOS per atom -> Element_dos_normalized.png"""
     v = Vasprun(vasprun_path)
     
     
@@ -211,9 +210,6 @@ def plot_version2(vasprun_path):
 
     # Initialize variable to keep track of the maximum pDOS value
     max_pDOS = 0
-
-    # Define energy limits
-    e_min, e_max = -6, 6
 
     # Define a list of elements you want to plot; leave it empty to plot all elements
     selected_elements = []  # Add the elements you want to plot here
@@ -242,15 +238,10 @@ def plot_version2(vasprun_path):
             
             plotter.add_dos(f"{element_symbol}", element_dos)
 
-    # Generate the plot with modified figure size
-    fig, ax = plt.subplots(figsize=(8, 6))
-
     directory = os.path.dirname(vasprun_path)  # Extract the directory from the vasprun_path
     # Generate the plot
-    plot_obj = plotter.get_plot(xlim=[e_min, e_max], ylim=[0, max_pDOS])
-    
-    # Get the current axes again after generating the plot
-    ax = plot_obj.gca()
+    ax = plot_axes(plotter.get_plot(xlim=[e_min, e_max], ylim=[0, max_pDOS]))
+    plot_obj = ax.figure
 
      # Apply your matplotlib customizations
     ax.tick_params(axis='both', which='major', labelsize=30)
@@ -268,11 +259,13 @@ def plot_version2(vasprun_path):
     plot_obj.tight_layout()
 
   # Save the figure
-    plot_obj.savefig(os.path.join(directory, 'Element_spd_dos_normalized.png'), dpi=600)
-    plt.close()
+    save_path = os.path.join(directory, 'Element_dos_normalized.png')
+    plot_obj.savefig(save_path, dpi=600)
+    write_provenance(save_path, TOOL_ID, __file__, None, [vasprun_path])
+    plt.close(plot_obj)
 
 
-def generate_plot(path):
+def generate_plot(path, e_min=-6, e_max=6):
     try:
         # Print the exact path we are trying to read
         vasprun_path = os.path.join(path, 'vasprun.xml')
@@ -285,9 +278,9 @@ def generate_plot(path):
         cdos = v.complete_dos
 
         # Generate different versions of the plot
-        plot_version1(v, path)
-        plot_version2(vasprun_path)
-        overlaps = calculate_all_overlaps(cdos)
+        plot_version1(v, path, e_min, e_max)
+        plot_version2(vasprun_path, e_min, e_max)
+        overlaps = calculate_all_overlaps(cdos, e_min, e_max)
 
         if overlaps:  # Check if there's any overlap data
             # Saving overlaps to a CSV file
@@ -296,7 +289,8 @@ def generate_plot(path):
                 writer.writerow(["Pair", "Overlap"])  # header row
                 for key, value in overlaps.items():
                     writer.writerow([key, value])
-            
+            write_provenance(os.path.join(path, "overlaps.csv"), TOOL_ID, __file__, None, [vasprun_path])
+
             print(f"Overlaps saved to {os.path.join(path, 'overlaps.csv')}")
 
         else:
@@ -309,21 +303,30 @@ def generate_plot(path):
         
         
         
-def crawl_directory(root_path):
+def crawl_directory(root_path, dos_subdir='dos', e_min=-6, e_max=6):
+    found = 0
     for root, dirs, files in os.walk(root_path):
-        if 'dos' in dirs:
-            dos_path = os.path.join(root, 'dos')
+        if dos_subdir in dirs:
+            dos_path = os.path.join(root, dos_subdir)
             print(f"Generating plot for {dos_path}")
-            generate_plot(dos_path)
+            generate_plot(dos_path, e_min, e_max)
+            found += 1
+    return found
 
 
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("root", nargs="?", default=".", help="directory to search (default: current directory)")
+    p.add_argument("--dos-subdir", default="dos", help="name of the sub-folder holding vasprun.xml (default dos)")
+    p.add_argument("--emin", type=float, default=-6, help="eV relative to E_F (default -6)")
+    p.add_argument("--emax", type=float, default=6, help="eV relative to E_F (default 6)")
+    a = p.parse_args(argv)
+    found = crawl_directory(a.root, a.dos_subdir, a.emin, a.emax)
+    if not found:
+        print(f"No '{a.dos_subdir}' sub-folder found below {a.root}")
+        return 1
+    return 0
 
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore")
-    v = Vasprun('/path/to/vasprun.xml')  # PLACEHOLDER
 
-# Define the root path to start the search
-root_path = '/path/to/root/directory/'  # PLACEHOLDER
-
-# Start crawling from the root directory
-crawl_directory(root_path)
+if __name__ == "__main__":
+    raise SystemExit(main())

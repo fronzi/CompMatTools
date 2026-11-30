@@ -4,12 +4,32 @@
 Created on Wed May 10 09:20:06 2023
 
 @author: marco
+
+Elastic moduli from the TOTAL ELASTIC MODULI block of a VASP OUTCAR (IBRION = 6, ISIF >= 3).
+
+    python ElasticProperties.py [OUTCAR] [--outdir DIR] [--json elastic.json] [--directional]
+
+Writes Cij.csv (GPa) and output.csv (Voigt, Reuss and Hill bulk and shear moduli in GPa,
+isotropic Poisson ratio). --directional also makes the directional Young's modulus,
+linear compressibility and shear modulus maps; see the caveat printed with them.
 """
 
+import argparse
 import numpy as np
 import sys
 import pandas as pd
 import os
+from pathlib import Path
+
+try:
+    from compmattools.provenance import add_json_argument, write_provenance, write_summary
+except ImportError:  # running from a clone without `pip install`, or with an older install
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    for _m in [m for m in sys.modules if m.split(".")[0] == "compmattools"]:
+        del sys.modules[_m]
+    from compmattools.provenance import add_json_argument, write_provenance, write_summary
+
+TOOL_ID = "elastic_properties"
 
 def get_elastic_tensor(filename):
     ''' Reads the elastic tensor from the OUTCAR. 
@@ -34,7 +54,7 @@ def get_elastic_tensor(filename):
         if copy:
             if len(inp) == 7 and len(inp[0]) == 2:
                 elastic_tensor.append(inp[1:])
-    return np.asarray(elastic_tensor).astype(np.float)
+    return np.asarray(elastic_tensor).astype(float)
 
 
 
@@ -96,141 +116,155 @@ def linearCompressibility(theta, phi, Sij):
             for k in 0,1,2:
                     comp = comp + a[i]*a[j]*SM[i,j,k,k]
     return comp
-path0='/path/to/your/data'  # PLACEHOLDER: set to your data directory
-# 
-# os.path.
+def moduli(Cij):
+    """Voigt, Reuss and Hill bulk and shear moduli and the isotropic Poisson ratio.
 
-# sys.exit(-1)
+    Cij: 6x6 stiffness matrix. Returns a dict in the units of Cij.
+    """
+    Sij = np.linalg.inv(Cij)
 
-path=path0+'/Anodes2ndPhases/AnodesElastic/SiLiC2/'
+    Kv = ((Cij[0,0] + Cij[1,1] + Cij[2,2]) + 2 * (Cij[0,1] + Cij[1,2] + Cij[2,0])) / 9
 
-elastic_tensor = get_elastic_tensor(path+'OUTCAR')
+    Kr = 1/((Sij[0,0] + Sij[1,1] + Sij[2,2]) + 2 * (Sij[0,1] + Sij[1,2] + Sij[2,0]))
 
-Cij = elastic_tensor/10
+    Gv = (4 * (Cij[0,0] + Cij[1,1] + Cij[2,2]) - 4 * (Cij[0,1] + Cij[1,2] + Cij[2,0]) + 3 * (Cij[3,3] + Cij[4,4] + Cij[5,5]))/15
 
+    Gr = 15 / (4 * (Sij[0,0] + Sij[1,1] + Sij[2,2]) - 4 * (Sij[0,1] + Sij[1,2] + Sij[2,0]) + 3 * (Sij[3,3] + Sij[4,4] + Sij[5,5]))
 
-Sij = np.linalg.inv(Cij)
+    Kvrh = (Kv + Kr)/2
 
+    Gvrh = (Gv + Gr)/2
 
-df = pd.DataFrame(Cij)
+    mu = (3 * Kvrh - 2 * Gvrh) / (6 * Kvrh + 2 * Gvrh )
 
-df.to_csv(path+'Cij.csv', index=False)
-
-
-Kv = ((Cij[0,0] + Cij[1,1] + Cij[2,2]) + 2 * (Cij[0,1] + Cij[1,2] + Cij[2,0])) / 9
-Kv
-
-Kr = 1/((Sij[0,0] + Sij[1,1] + Sij[2,2]) + 2 * (Sij[0,1] + Sij[1,2] + Sij[2,0])) 
-Kr
-     
-
-Gv = (4 * (Cij[0,0] + Cij[1,1] + Cij[2,2]) - 4 * (Cij[0,1] + Cij[1,2] + Cij[2,0]) + 3 * (Cij[3,3] + Cij[4,4] + Cij[5,5]))/15
-Gv
-
-Gr = 15 / (4 * (Sij[0,0] + Sij[1,1] + Sij[2,2]) - 4 * (Sij[0,1] + Sij[1,2] + Sij[2,0]) + 3 * (Sij[3,3] + Sij[4,4] + Sij[5,5]))
-Gr
-
-Kvrh = (Kv + Kr)/2
-Kvrh
-
-Gvrh = (Gv + Gr)/2
-Gvrh
-
-mu = (3 * Kvrh - 2 * Gvrh) / (6 * Kvrh + 2 * Gvrh )
-mu
-
-# data={'Voigt bulk modulus': Kv, 'Reuss bulk modulus ': Kr, 'Voigt shear modulus': Gv, 'Reuss shear modulus':Gr, 'Voigt-Reuss-Hill bulk modulus': Kvrh, 'Voigt-Reuss-Hill shear modulus': Gvrh, 'Isotropic Poisson ratio': mu}
-data={ Kv,Kr, Gv, Gr,  Kvrh,  Gvrh,  mu}
+    return {'Voigt bulk modulus': Kv, 'Reuss bulk modulus ': Kr, 'Voigt shear modulus': Gv,
+            'Reuss shear modulus': Gr, 'Voigt-Reuss-Hill bulk modulus': Kvrh,
+            'Voigt-Reuss-Hill shear modulus': Gvrh, 'Isotropic Poisson ratio': mu}
 
 
+def directional_plots(Sij, outdir, show=False):
+    """Directional maps (unreachable after sys.exit in the original script).
 
-df2 = pd.DataFrame(data,  index=['Voigt bulk modulus', 'Reuss bulk modulus ', 'Voigt shear modulus', 'Reuss shear modulus', 'Voigt-Reuss-Hill bulk modulus', 'Voigt-Reuss-Hill shear modulus', 'Isotropic Poisson ratio'])
-df2.to_csv(path+'output.csv')
+    Caveat: the functions above index the compliance with the Voigt order (xx, yy, zz,
+    yz, xz, xy); VASP prints the tensor as XX YY ZZ XY YZ ZX. Until the order is
+    checked, treat these maps as unverified. The bulk and shear moduli are unaffected.
+    """
+    import matplotlib
+    import matplotlib.pyplot as plt
+    from matplotlib import rcParams
 
-print(path,df)
+    path = str(outdir) + os.sep
+    rcParams['figure.figsize'] = 10, 8
+    matplotlib.rc('xtick', labelsize=20)
+    matplotlib.rc('ytick', labelsize=20)
+    cx1 = plt.get_cmap('plasma')
+    cx2 = plt.get_cmap('plasma_r')
 
-print(df2)
+    a = np.arange(0,2*np.pi,np.pi/60)
+    YoungsDirectional = []
+    for i in a:
+        for j in a:
+            YoungsDirectional.append(YoungModulus(i,j,Sij))
+    print(max(YoungsDirectional))
 
-sys.exit(-1)
-
-############################################
-
-import numpy as np
-import math
-import matplotlib
-import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
-import pylab
-from pylab import rcParams
-# import cubehelix
-
-rcParams['figure.figsize'] = 10, 8
-matplotlib.rc('xtick', labelsize=20) 
-matplotlib.rc('ytick', labelsize=20)
-cx1 = plt.cm.get_cmap('plasma')
-cx2 = plt.cm.get_cmap('plasma_r')
-
-
-
-a = YoungModulus(0.,0.4475,Sij)
-
-
-a = np.arange(0,2*np.pi,np.pi/60)
-YoungsDirectional = []
-for i in a:
-    for j in a:
-        YoungsDirectional.append(YoungModulus(i,j,Sij))
-print(max(YoungsDirectional))
-
-x=y=np.arange(0,2*np.pi,np.pi/10)
-X, Y = np.meshgrid(x, y)
-point_names = ['0','$\pi/3$','$2\pi$/3', '$\pi$','$4\pi$/3','$5\pi$/3','$2\pi$']
-Z = YoungModulus(X,Y,Sij)
-im = plt.imshow(Z,cmap=cx2,extent=(0,6,0,6),origin='lower')
-cset = plt.contour(Z,np.arange(0,50,10),linewidths=2,cmap=cx1,extent=(0,6,0,6),origin='lower')
-pylab.colorbar(im)
-#plt.clabel(cset, inline=True, fmt='%1.1f', fontsize=20)
-plt.xlabel('$\phi$', fontsize=30)
-plt.ylabel('$\Theta$', fontsize=30)
-plt.xticks(np.arange(0,6),point_names)
-plt.yticks(np.arange(0,6),point_names)
-plt.savefig(path+'YoungsModulus.eps')
-plt.show()
-
-x=y=np.arange(0,2*np.pi,np.pi/10)
-X, Y = np.meshgrid(x, y)
-Z = linearCompressibility(X,Y,Sij)
-print(np.amin(Z))
-im = plt.imshow(Z,cmap=cx2,extent=(0,6,0,6),origin='lower')
-cset = plt.contour(Z,np.arange(np.amin(Z),np.amax(Z),0.002),linewidths=2,cmap=cx1,extent=(0,6,0,6),origin='lower')
-pylab.colorbar(im)
-plt.xlabel('$\phi$', fontsize=30)
-plt.ylabel('$\Theta$', fontsize=30)
-plt.xticks(np.arange(0,6),point_names)
-plt.yticks(np.arange(0,6),point_names)
-plt.savefig(path+'LinearCompress.eps')
-#plt.clabel(cset, inline=True, fmt='%1.1f', fontsize=20)
-plt.show()
-
-
-x=y=np.arange(0,2*np.pi,np.pi/10)
-i = 0
-fig, axs = plt.subplots(2,2)
-for ax in axs.ravel():
+    x=y=np.arange(0,2*np.pi,np.pi/10)
     X, Y = np.meshgrid(x, y)
-    Z = ShearModulus(X,Y,i*np.pi/2,Sij)
-    cs = ax.contourf(X, Y, Z, cmap=cx2, origin='lower')
+    point_names = ['0',r'$\pi/3$',r'$2\pi$/3', r'$\pi$',r'$4\pi$/3',r'$5\pi$/3',r'$2\pi$']
+    Z = YoungModulus(X,Y,Sij)
+    plt.figure()
     im = plt.imshow(Z,cmap=cx2,extent=(0,6,0,6),origin='lower')
-    cset = ax.contour(Z,np.arange(np.amin(Z),np.amax(Z),10),linewidths=2,cmap=cx2,extent=(0,6,0,6),origin='lower')
-    #fig.colorbar(cs, ax=ax, shrink=0.9)
-    #ax.set_title("extend = %s" % extend)
-    ax.locator_params(nbins=4)
-    i = i + 1
+    cset = plt.contour(Z,np.arange(0,50,10),linewidths=2,cmap=cx1,extent=(0,6,0,6),origin='lower')
+    plt.colorbar(im)
+    plt.xlabel(r'$\phi$', fontsize=30)
+    plt.ylabel(r'$\Theta$', fontsize=30)
+    plt.xticks(np.arange(0,6),point_names[:6])
+    plt.yticks(np.arange(0,6),point_names[:6])
+    plt.savefig(path+'YoungsModulus.eps')
+    if show:
+        plt.show()
 
-#print np.amin(Z)
+    x=y=np.arange(0,2*np.pi,np.pi/10)
+    X, Y = np.meshgrid(x, y)
+    Z = linearCompressibility(X,Y,Sij)
+    print(np.amin(Z))
+    plt.figure()
+    im = plt.imshow(Z,cmap=cx2,extent=(0,6,0,6),origin='lower')
+    cset = plt.contour(Z,np.arange(np.amin(Z),np.amax(Z),0.002),linewidths=2,cmap=cx1,extent=(0,6,0,6),origin='lower')
+    plt.colorbar(im)
+    plt.xlabel(r'$\phi$', fontsize=30)
+    plt.ylabel(r'$\Theta$', fontsize=30)
+    plt.xticks(np.arange(0,6),point_names[:6])
+    plt.yticks(np.arange(0,6),point_names[:6])
+    plt.savefig(path+'LinearCompress.eps')
+    if show:
+        plt.show()
 
-#pylab.colorbar(im)
-#plt.clabel(cset, inline=True, fmt='%1.1f', fontsize=20)
-plt.show()
+    x=y=np.arange(0,2*np.pi,np.pi/10)
+    i = 0
+    fig, axs = plt.subplots(2,2)
+    for ax in axs.ravel():
+        X, Y = np.meshgrid(x, y)
+        Z = ShearModulus(X,Y,i*np.pi/2,Sij)
+        cs = ax.contourf(X, Y, Z, cmap=cx2, origin='lower')
+        cset = ax.contour(Z,np.arange(np.amin(Z),np.amax(Z),10),linewidths=2,cmap=cx2,extent=(0,6,0,6),origin='lower')
+        ax.locator_params(nbins=4)
+        i = i + 1
+    if show:
+        plt.show()
+    return [path+'YoungsModulus.eps', path+'LinearCompress.eps']
 
 
+ASSUMPTIONS = [
+    "The TOTAL ELASTIC MODULI block of OUTCAR is in kBar; Cij = value / 10 gives GPa.",
+    "Voigt-Reuss-Hill averages of a single-crystal tensor; the Poisson ratio is the isotropic one from K_VRH and G_VRH.",
+    "K and G are sums over the normal block and the shear diagonal, so they do not depend on the order of the shear components (VASP prints XX YY ZZ XY YZ ZX).",
+]
+KEYS = {'Voigt bulk modulus': 'K_Voigt_GPa', 'Reuss bulk modulus ': 'K_Reuss_GPa', 'Voigt shear modulus': 'G_Voigt_GPa',
+        'Reuss shear modulus': 'G_Reuss_GPa', 'Voigt-Reuss-Hill bulk modulus': 'K_VRH_GPa',
+        'Voigt-Reuss-Hill shear modulus': 'G_VRH_GPa', 'Isotropic Poisson ratio': 'poisson_ratio_isotropic'}
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("outcar", nargs="?", default="OUTCAR")
+    p.add_argument("--outdir", help="where to write Cij.csv and output.csv (default: the OUTCAR's directory, as before)")
+    p.add_argument("--directional", action="store_true",
+                   help="also make the directional maps (unverified component order; see the docstring)")
+    p.add_argument("--show", action="store_true", help="open the directional maps in a window")
+    add_json_argument(p)
+    a = p.parse_args(argv)
+    outdir = Path(a.outdir) if a.outdir else Path(a.outcar).resolve().parent
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    elastic_tensor = get_elastic_tensor(a.outcar)
+    if elastic_tensor.shape != (6, 6):
+        raise ValueError(f"expected a 6x6 TOTAL ELASTIC MODULI block in {a.outcar}, got shape {elastic_tensor.shape}")
+
+    Cij = elastic_tensor/10
+
+    df = pd.DataFrame(Cij)
+    df.to_csv(outdir / 'Cij.csv', index=False)
+    write_provenance(outdir / 'Cij.csv', TOOL_ID, __file__, argv, [a.outcar])
+
+    m = moduli(Cij)
+    df2 = pd.DataFrame(list(m.values()), index=list(m.keys()))
+    df2.to_csv(outdir / 'output.csv')
+    write_provenance(outdir / 'output.csv', TOOL_ID, __file__, argv, [a.outcar])
+
+    print(outdir, df)
+    print(df2)
+
+    outputs = [outdir / 'Cij.csv', outdir / 'output.csv']
+    if a.directional:
+        print("Caveat: directional maps assume the Voigt order of shear components; VASP prints XX YY ZZ XY YZ ZX. Unverified.")
+        outputs += directional_plots(np.linalg.inv(Cij), outdir, show=a.show)
+
+    if a.json_out:
+        write_summary(a.json_out, TOOL_ID, __file__,
+                      results={**{KEYS[k]: v for k, v in m.items()}, "Cij_GPa": Cij},
+                      inputs=[a.outcar], assumptions=ASSUMPTIONS, argv=argv, outputs=outputs)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

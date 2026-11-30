@@ -69,10 +69,24 @@ def check_version_constraints(t) -> None:
             pytest.skip(f"catalogue says this script needs {dist}{spec}; installed {installed}")
 
 
-def unavailable_packages(tree: ast.AST) -> dict[str, str]:
-    """Top-level packages imported by the script that cannot be imported here."""
+def module_level_nodes(tree: ast.AST):
+    """Nodes executed when the file is loaded: everything except function bodies."""
+    stack = list(ast.iter_child_nodes(tree))
+    while stack:
+        node = stack.pop()
+        yield node
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            stack.extend(ast.iter_child_nodes(node))
+
+
+def unavailable_packages(tree: ast.AST, load_time_only: bool = False) -> dict[str, str]:
+    """Top-level packages imported by the script that cannot be imported here.
+
+    load_time_only: only imports executed when the file is loaded (not those inside functions),
+    which is what --help and module loading need.
+    """
     tops = set()
-    for node in ast.walk(tree):
+    for node in (module_level_nodes(tree) if load_time_only else ast.walk(tree)):
         if isinstance(node, ast.Import):
             tops |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module != "__future__":
@@ -179,7 +193,7 @@ def test_python_script_imports_resolve(t):
 @pytest.mark.parametrize("t", params(lambda t: t["cli"] == "argparse" and t["status"] != "broken"))
 def test_cli_help(t, tmp_path):
     check_version_constraints(t)
-    missing = unavailable_packages(ast.parse(source(t)))
+    missing = unavailable_packages(ast.parse(source(t)), load_time_only=True)
     if missing:
         pytest.skip(skip_reason(missing))
     r = subprocess.run(
@@ -194,7 +208,7 @@ def test_cli_help(t, tmp_path):
 @pytest.mark.parametrize("t", params(lambda t: t["import_safe"] and t["status"] != "broken"))
 def test_import_safe_script_loads_as_module(t, monkeypatch, tmp_path):
     check_version_constraints(t)
-    missing = unavailable_packages(ast.parse(source(t)))
+    missing = unavailable_packages(ast.parse(source(t)), load_time_only=True)
     if missing:
         pytest.skip(skip_reason(missing))
     monkeypatch.chdir(tmp_path)
