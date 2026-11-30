@@ -1,4 +1,5 @@
 # Prepared in stage 2B; it runs only once the branch is pushed to GitHub.
+# Action versions: latest major tags found upstream on 2026-12-01.
 name: tests
 
 on:
@@ -14,8 +15,8 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         python-version: ["3.9", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
@@ -30,9 +31,9 @@ jobs:
   secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
