@@ -341,7 +341,7 @@ def test_electronic_gap_cli_json(tmp_path):
     from pymatgen.io.vasp.outputs import Vasprun
 
     env = {**os.environ, "MPLBACKEND": "Agg", "PYTHONPATH": str(ROOT)}
-    r = subprocess.run([sys.executable, str(ROOT / "multicode" / "electronic_gap.py"), str(f), "--json", "g.json"],
+    r = subprocess.run([sys.executable, str(ROOT / "vasp" / "gap.py"), str(f), "--json", "g.json"],
                        cwd=tmp_path, capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stderr[-1500:]
     gap = json.loads((tmp_path / "g.json").read_text())["results"]["gaps"][0]["gap_eV"]

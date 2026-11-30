@@ -1,7 +1,7 @@
 """Fail if a key-like string is committed. A complement to the gitleaks pre-commit hook
 (.pre-commit-config.yaml), which is not installed by default.
 
-Two Materials Project API keys were once committed in VASPtools/GenerateStructuresMLAnalysis.py.
+Two Materials Project API keys were once committed in VASPtools/GenerateStructuresMLAnalysis.py (now ml/).
 Keys now come only from the environment (MP_API_KEY).
 """
 

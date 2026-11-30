@@ -41,12 +41,16 @@ packages = ["compmattools"]
 [tool.hatch.build.targets.wheel.force-include]
 "catalog.json" = "compmattools/data/catalog.json"
 "TOOLS.md" = "compmattools/data/TOOLS.md"
-"VASPtools" = "compmattools/data/VASPtools"
-"ORCA" = "compmattools/data/ORCA"
-"gaussian16" = "compmattools/data/gaussian16"
-"HPCbenchmarking" = "compmattools/data/HPCbenchmarking"
-"scripts" = "compmattools/data/scripts"
-"multicode" = "compmattools/data/multicode"
+"vasp" = "compmattools/data/vasp"
+"qe" = "compmattools/data/qe"
+"siesta" = "compmattools/data/siesta"
+"orca" = "compmattools/data/orca"
+"gaussian" = "compmattools/data/gaussian"
+"legacy" = "compmattools/data/legacy"
+"templates" = "compmattools/data/templates"
+"hpc" = "compmattools/data/hpc"
+"ml" = "compmattools/data/ml"
+"visualisation" = "compmattools/data/visualisation"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

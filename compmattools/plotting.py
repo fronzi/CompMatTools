@@ -49,7 +49,7 @@ def band_structure(ax, bp, reference="auto", window=(-4, 4), show_gap=True, colo
         for b in range(e.shape[2]):
             ax.plot(x, e[s, :, b] - e0, color=c, ls=ls, lw=None,
                     label=(label or ("spin up" if e.shape[0] == 2 else None)) if (b == 0 and s == 0) else
-                    ("spin down" if (b == 0 and s == 1) else None))
+                    ("spin down" if (b == 0 and s == 1 and label is None) else None))
     for pos, _ in bp.ticks:
         ax.axvline(pos, color=style.FAINT, lw=0.5, zorder=0)
     if bp.ticks:

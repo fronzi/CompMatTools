@@ -490,3 +490,205 @@ def broadened_dos(ev: Eigenvalues, sigma=0.05, emin=None, emax=None, npts=2000):
             x = (grid[:, None] - e[s, k][None, :]) / sigma
             out[s] += w[k] * norm * np.exp(-0.5 * x * x).sum(axis=1)
     return grid, out
+
+
+# ----------------------------------------------------------------------------- per-code defaults
+
+
+def default_code(choices=CODES):
+    """Code preset by a per-code entry script (vasp/, qe/, ... set COMPMATTOOLS_CODE); None otherwise."""
+    import os
+
+    c = os.environ.get("COMPMATTOOLS_CODE")
+    return c if c in choices else None
+
+
+OUTPUT_PATTERNS = {
+    "vasp": ["vasprun.xml", "vasprun.xml.gz"],
+    "qe": ["*.out", "*.pwo", "*.log"],
+    "siesta": ["*.EIG"],
+    "orca": ["*.out", "*.log"],
+    "gaussian": ["*.log", "*.out"],
+}
+
+
+def find_outputs(root, code):
+    """Output files of `code` below `root` (name patterns, then content check for ambiguous names)."""
+    root = Path(root)
+    found = []
+    for pat in OUTPUT_PATTERNS[code]:
+        for p in sorted(root.rglob(pat)):
+            if p in found:
+                continue
+            if code in ("vasp", "siesta"):
+                found.append(p)
+                continue
+            try:
+                if detect_code(p) == code:
+                    found.append(p)
+            except ValueError:
+                pass
+    return found
+
+
+# ----------------------------------------------------------------------------- molecular projected DOS
+
+
+def _orca_loewdin_per_mo(path: Path):
+    """LOEWDIN REDUCED ORBITAL POPULATIONS PER MO (last block): {mo_index: {element: percent}}.
+    ORCA prints contributions above a threshold (0.1 % by default), per atom and shell."""
+    lines = path.read_text(errors="ignore").splitlines()
+    starts = [i for i, l in enumerate(lines) if l.strip() == "LOEWDIN REDUCED ORBITAL POPULATIONS PER MO"]
+    if not starts:
+        raise ValueError(f"no LOEWDIN REDUCED ORBITAL POPULATIONS PER MO block in {path}")
+    out, cols = {}, []
+    row = re.compile(r"^\s*\d+\s+([A-Z][a-z]?)\s+\S+\s+((?:-?\d+\.\d+\s*)+)$")
+    for l in lines[starts[-1] + 3:]:
+        t = l.split()
+        if not t:
+            continue
+        if all(x.isdigit() for x in t):
+            cols = [int(x) for x in t]
+            continue
+        m = row.match(l)
+        if m and cols:
+            vals = [float(x) for x in m.group(2).split()]
+            for mo, v in zip(cols, vals):
+                d = out.setdefault(mo, {})
+                d[m.group(1)] = d.get(m.group(1), 0.0) + v
+        elif cols and re.match(r"^\s*[A-Z\-*]{4,}", l) and "-----" not in l:
+            break  # next section
+    return out
+
+
+def _gaussian_scpa_per_mo(path: Path):
+    """Element weights of each MO from the 'Molecular Orbital Coefficients' block (pop=full), by
+    C-squared population analysis (SCPA): w_A(i) = sum_{mu in A} c_{mu i}^2 / sum_mu c_{mu i}^2.
+    First (alpha) block only. Returns {mo_index (0-based): {element: fraction}}."""
+    lines = path.read_text(errors="ignore").splitlines()
+    starts = [i for i, l in enumerate(lines) if "Molecular Orbital Coefficients" in l]
+    if not starts:
+        raise ValueError(f"no 'Molecular Orbital Coefficients' block in {path} (needs pop=full)")
+    atom_row = re.compile(r"^\s*\d+\s+(\d+)\s+([A-Z][a-z]?)\s+\S")
+    coef = {}
+    cols, element = [], None
+    for l in lines[starts[0] + 1:]:
+        s = l.strip()
+        if not s:
+            continue
+        if re.fullmatch(r"(\d+\s*)+", s):
+            cols = [int(x) - 1 for x in s.split()]
+            continue
+        if s.startswith("Eigenvalues") or re.match(r"^\(", s):
+            continue
+        if not re.match(r"^\s*\d+\s", l):
+            break  # end of block
+        m = atom_row.match(l)
+        if m:
+            element = m.group(2)
+        vals = [float(x) for x in _G16_NUMBER.findall(l[21:])]
+        if len(vals) != len(cols) or element is None:
+            break
+        for mo, v in zip(cols, vals):
+            coef.setdefault(mo, {}).setdefault(element, 0.0)
+            coef[mo][element] += v * v
+    out = {}
+    for mo, d in coef.items():
+        tot = sum(d.values())
+        out[mo] = {k: v / tot for k, v in d.items()} if tot > 0 else d
+    return out
+
+
+def molecular_projected_dos(ev: Eigenvalues, sigma=0.1, emin=None, emax=None, npts=3000):
+    """Element-projected molecular DOS for ORCA (Loewdin populations per MO) and Gaussian (SCPA from
+    MO coefficients). Each orbital is a Gaussian of area 1 split among elements by its weights.
+    Spin-up (alpha) only. Returns ProjectedDOS on a uniform grid."""
+    path = Path(ev.source)
+    if ev.code == "orca":
+        w = {mo: {k: v / 100.0 for k, v in d.items()} for mo, d in _orca_loewdin_per_mo(path).items()}
+        method = "Loewdin reduced orbital populations per MO (ORCA)"
+    elif ev.code == "gaussian":
+        w = _gaussian_scpa_per_mo(path)
+        method = "C-squared population analysis of the MO coefficients (SCPA)"
+    else:
+        raise ValueError("molecular projected DOS only for ORCA and Gaussian")
+    e = ev.energies[0, 0]
+    lo = (np.nanmin(e) - 5 * sigma) if emin is None else emin
+    hi = (np.nanmax(e) + 5 * sigma) if emax is None else emax
+    grid = np.linspace(lo, hi, npts)
+    norm = 1.0 / (sigma * np.sqrt(2 * np.pi))
+    proj, total = {}, np.zeros(npts)
+    for i, ei in enumerate(e):
+        g = norm * np.exp(-0.5 * ((grid - ei) / sigma) ** 2)
+        total += g
+        for el, f in w.get(i, {}).items():
+            proj[el] = proj.get(el, 0.0) + f * g
+    pd = ProjectedDOS(grid, total[None, :], {k: v[None, :] for k, v in sorted(proj.items())}, None, ev.code, str(path))
+    pd.method = method
+    return pd
+
+
+# ----------------------------------------------------------------------------- densities and stress
+
+
+BOHR_ANG = 0.529177210903  # CODATA 2018
+
+
+def read_density(path):
+    """Electron density on a grid from a VASP CHGCAR (rho * V_cell per point) or a Gaussian-cube file
+    (QE pp.x, SIESTA, ORCA orca_plot, Gaussian cubegen; density in e/Bohr^3).
+
+    Returns (electrons_per_voxel[nx, ny, nz], atoms, kind). Summing the array gives electrons."""
+    p = Path(path)
+    if p.suffix.lower() == ".cube" or p.name.lower().endswith(".cub"):
+        from ase.io.cube import read_cube_data
+
+        data, atoms = read_cube_data(str(p))
+        dv_bohr3 = atoms.get_volume() / data.size / BOHR_ANG ** 3
+        return np.asarray(data) * dv_bohr3, atoms, "cube"
+    from pymatgen.io.ase import AseAtomsAdaptor
+    from pymatgen.io.vasp import Chgcar
+
+    ch = Chgcar.from_file(str(p))
+    d = ch.data["total"]
+    return d / d.size, AseAtomsAdaptor.get_atoms(ch.structure), "chgcar"
+
+
+def read_stress(path, code=None):
+    """Stress tensor (Voigt xx, yy, zz, yz, xz, xy; GPa; ASE sign: tensile positive) and the cell,
+    from a VASP OUTCAR/vasprun.xml, QE pw.x output (tstress) or SIESTA <label>.out."""
+    from ase.units import GPa
+
+    from .structures import read_structure
+
+    p = Path(path)
+    code = code or detect_code(p)
+    if code == "siesta":
+        from ase.io.siesta_output import OutputReader
+
+        prefix = p.name[:-4] if p.name.endswith(".out") else p.stem
+        r = OutputReader(prefix=prefix, directory=p.parent).read_forces_stress()
+        stress = np.asarray(r["stress"], float)
+        from ase.io import read
+
+        atoms = read_structure(next(iter(sorted(p.parent.glob(prefix + ".XV"))), p))
+    else:
+        atoms = read_structure(p)
+        stress = atoms.get_stress(voigt=True)
+    return np.asarray(stress, float) / GPa, atoms
+
+
+def bulk_like_vbm(ev: Eigenvalues, kpoint=0, exch_tol=0.02):
+    """Highest band at `kpoint` that is occupied in both spin channels with an exchange splitting
+    below exch_tol (eV): in a spin-polarised defect supercell this skips singly occupied in-gap
+    levels and returns the host valence-band maximum (as plot_defect_levels.py did for VASP).
+    Returns (band_index_0based, energy_eV) using the spin-down eigenvalue, or None."""
+    if ev.nspin != 2:
+        return None
+    occ = ev.occupied_mask()[:, kpoint]
+    e = ev.energies[:, kpoint]
+    ok = occ[0] & occ[1] & (np.abs(e[0] - e[1]) < exch_tol)
+    if not ok.any():
+        return None
+    b = int(np.where(ok)[0].max())
+    return b, float(e[1, b])

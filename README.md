@@ -6,31 +6,58 @@ and heterostructures, and benchmarking parallel performance on HPC systems.
 Everything here was written for my own research and is shared as is; each
 folder has a README describing its scripts, inputs and outputs.
 
+## Layout
+
 | Folder | Contents |
 |---|---|
-| [`VASPtools/`](VASPtools/) | 28 Python tools for VASP: structure generation (bilayers, supercells, ML datasets), band structures, total and projected DOS, Kohn–Sham level diagrams, defect analysis (in-gap states, wavefunction extraction, Freysoldt correction, Huang–Rhys factors), elastic properties, diffusion coefficients, bond-length histograms, phonon thermal properties and charge-transfer analysis. |
-| [`ORCA/`](ORCA/) | IR/Raman spectrum extraction and plotting from ORCA output; automatic HOMO/LUMO cube-file generation with `orca_plot`. |
-| [`gaussian16/`](gaussian16/) | HOMO–LUMO gap extraction from Gaussian 16 log files. |
-| [`HPCbenchmarking/`](HPCbenchmarking/) | Speed-up and parallel-efficiency analysis for VASP SCF timings across cores and nodes, and OpenMP scaling. |
-| [`scripts/`](scripts/) | Shell helpers, e.g. batch rendering of wavefunction isosurfaces with VESTA. |
-| [`multicode/`](multicode/) | The same analysis for every code: band gap, DOS, band structure, level diagram, IR/Raman spectrum. |
+| [`vasp/`](vasp/), [`qe/`](qe/), [`siesta/`](siesta/), [`orca/`](orca/), [`gaussian/`](gaussian/) | One folder per code with **the same scripts under the same names**: `gap.py`, `dos.py`, `bands.py`, `levels.py`, `vibrations.py`, `thermochemistry.py`, `charge_partition.py`, `charge_transfer.py`, `elastic.py`, `vacf.py`, `diffusion.py`, `huang_rhys.py`, `freysoldt.py`, `orbitals.py`, the structure tools and `timings.py`. Each folder's README lists its scripts and says why an analysis is missing where it does not exist for that code. |
+| [`compmattools/`](compmattools/) | The library: readers for all five codes (`io.py`, `structures.py`, `vibrations.py`), figure style (`style.py`, `plotting.py`), provenance, catalogue, and one implementation per analysis in [`compmattools/tools/`](compmattools/tools/). The per-code scripts call these. |
+| [`templates/`](templates/) | Paper-figure templates (projected DOS panels, level schemes). |
+| [`hpc/`](hpc/) | Speed-up, efficiency and OpenMP plots for benchmark timings, with example CSVs. `timings.py` in any code folder collects the timings. |
+| [`ml/`](ml/) | Machine-learning and dataset tools (tables, Materials Project). |
+| [`visualisation/`](visualisation/) | VESTA batch rendering. |
+| [`legacy/`](legacy/) | The original single-code scripts that the shared tools replace, unchanged, with a table of replacements. |
+| [`tests/`](tests/) | Load tests, benchmarks with closed-form answers, real outputs from cclib and pymatgen (`tests/fixtures/`). |
 
-## Same analysis, every code
+## Same analyses for every code
 
-The readers in `compmattools/io.py` and `compmattools/vibrations.py` give one interface to
-VASP, Quantum ESPRESSO, SIESTA, ORCA and Gaussian 16, so the `multicode/` tools work on any of them:
+Every analysis is implemented once and offered for every code where it exists.
+"n/a" means the quantity does not exist for that code (for example, band structures
+for molecular codes) or that no reader exists yet; each code folder's README gives the reason.
 
-| Tool | VASP | QE | SIESTA | ORCA | Gaussian 16 |
+| Analysis | VASP | Quantum ESPRESSO | SIESTA | ORCA | Gaussian 16 |
 |---|---|---|---|---|---|
-| `electronic_gap` | vasprun.xml, OUTCAR, EIGENVAL | pw.x output | .EIG | output | log |
-| `dos_plot` (total; projected where written) | yes; projected from vasprun.xml | yes; projwfc.x files | yes; .PDOS | orbital spectrum | orbital spectrum |
-| `band_structure` | line-mode vasprun.xml | pw.x 'bands' output | .bands | n/a (molecular) | n/a (molecular) |
-| `energy_levels` | yes | yes | yes | yes | yes |
-| `vibrational_spectrum` | vasprun.xml (IBRION 7/8 + LEPSILON) | dynmat.x output | n/a (no IR intensities) | output | freq log |
+| `gap.py` | yes | yes | yes | yes | yes |
+| `dos.py` | yes | yes | yes | yes | yes |
+| `bands.py` | yes | yes | yes | n/a | n/a |
+| `levels.py` | yes | yes | yes | yes | yes |
+| `vibrations.py` | yes | yes | n/a | yes | yes |
+| `thermochemistry.py` | yes | yes | yes | yes | yes |
+| `charge_partition.py` | yes | yes | yes | yes | yes |
+| `charge_transfer.py` | yes | yes | yes | yes | yes |
+| `elastic.py` | yes | yes | yes | n/a | n/a |
+| `vacf.py` | yes | yes | yes | yes | n/a |
+| `diffusion.py` | yes | yes | yes | yes | n/a |
+| `huang_rhys.py` | yes | yes | yes | yes | yes |
+| `freysoldt.py` | yes | n/a | n/a | n/a | n/a |
+| `orbitals.py` | yes | yes | yes | yes | yes |
+| `defect_c3v.py` | yes | yes | yes | n/a | n/a |
+| `layer_distances.py` | yes | yes | yes | n/a | n/a |
+| `bilayer_info.py` | yes | yes | yes | n/a | n/a |
+| `bilayers.py` | yes | yes | yes | n/a | n/a |
+| `bond_histograms.py` | yes | yes | yes | yes | yes |
+| `chem_groups.py` | yes | yes | yes | yes | yes |
+| `structure_grid.py` | yes | yes | yes | n/a | n/a |
+| `timings.py` | yes | yes | yes | yes | yes |
 
-Readers run on real files so far: VASP (vasprun.xml, OUTCAR) and SIESTA (.EIG), using ASE's
-test outputs. The QE, ORCA and Gaussian readers, SIESTA .bands/.PDOS and the QE projwfc.x
-reader still need real files to be checked (`compmattools.io.READER_STATUS`).
+Readers checked on real program output: VASP (vasprun.xml, OUTCAR), QE (pw.x),
+SIESTA (.EIG), ORCA and Gaussian 16 (orbitals, frequencies, thermochemistry, timings).
+Not yet checked on real files: QE projwfc.x and dynmat.x, SIESTA .bands and .PDOS, VASP
+projected DOS and Born-charge IR (`compmattools.io.READER_STATUS`).
+
+The old paths (`VASPtools/`, `ORCA/`, `gaussian16/`, `HPCbenchmarking/`, `scripts/`,
+`multicode/`) are gone; every catalogue entry lists its `former_paths`, and
+`compmattools run <id>` works as before.
 
 ## Figures
 
@@ -82,7 +109,7 @@ compmattools show elastic_properties
 compmattools run elastic_properties -- OUTCAR --json elastic.json
 ```
 
-Every script also runs directly from a clone (`python VASPtools/ElasticProperties.py --help`)
+Every script also runs directly from a clone (`python qe/elastic.py --help`, `python orca/gap.py mol.out`)
 and loads as a module without running anything:
 
 ```python
@@ -147,7 +174,7 @@ python -m compmattools markdown > TOOLS.md
 ## History
 
 This repository absorbs two earlier ones, `VASPpostproc` and
-`POSCAR-2D-utilities`, whose scripts now live in `VASPtools/`.
+`POSCAR-2D-utilities`, whose scripts were in `VASPtools/` and are now shared tools (see `legacy/README.md`).
 
 ## Author
 

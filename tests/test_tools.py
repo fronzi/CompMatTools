@@ -34,12 +34,13 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
 TOOLS = CATALOG["tools"]
-TOOL_DIRS = ["VASPtools", "ORCA", "gaussian16", "HPCbenchmarking", "scripts", "multicode"]
+TOOL_DIRS = ["compmattools/tools", "vasp", "qe", "siesta", "orca", "gaussian", "legacy", "templates", "hpc", "ml", "visualisation"]
 LANGUAGE_OF_SUFFIX = {".py": "python", ".sh": "bash", ".ipynb": "notebook"}
 REQUIRED_KEYS = {
     "id", "path", "language", "codes", "category", "purpose", "inputs", "outputs", "dependencies",
     "usage", "cli", "edit_before_use", "status", "status_detail", "known_issues",
     "version_constraints", "import_safe", "json_output", "changes", "wrappers", "validation",
+    "module", "per_code_scripts", "not_available", "superseded_by", "former_paths",
 }
 # Known syntax errors (tool id -> line). If one of these starts to parse, the script was
 # fixed: update its status in catalog.json and remove it from here.
@@ -112,9 +113,11 @@ def test_catalogue_matches_files_on_disk():
         p.relative_to(ROOT).as_posix()
         for d in TOOL_DIRS
         for p in (ROOT / d).rglob("*")
-        if p.suffix in LANGUAGE_OF_SUFFIX and not ({"__pycache__", ".ipynb_checkpoints"} & set(p.parts))
+        if p.suffix in LANGUAGE_OF_SUFFIX and p.name != "__init__.py"
+        and not ({"__pycache__", ".ipynb_checkpoints"} & set(p.parts))
     }
-    in_catalogue = {t["path"] for t in TOOLS} | {w for t in TOOLS for w in t["wrappers"]}
+    in_catalogue = ({t["path"] for t in TOOLS} | {w for t in TOOLS for w in t["wrappers"]}
+                    | {s for t in TOOLS for s in t["per_code_scripts"].values()})
     assert on_disk - in_catalogue == set(), "scripts missing from catalog.json"
     assert in_catalogue - on_disk == set(), "catalog.json lists files that do not exist"
 
@@ -210,10 +213,11 @@ def test_cli_help(t, tmp_path):
     missing = unavailable_packages(ast.parse(source(t)), load_time_only=True)
     if missing:
         pytest.skip(skip_reason(missing))
+    cmd = [sys.executable, "-m", t["module"]] if t.get("module") else [sys.executable, str(ROOT / t["path"])]
     r = subprocess.run(
-        [sys.executable, str(ROOT / t["path"]), "--help"],
+        [*cmd, "--help"],
         cwd=tmp_path, capture_output=True, text=True, timeout=120,
-        env={**os.environ, "MPLBACKEND": "Agg"},
+        env={**os.environ, "MPLBACKEND": "Agg", "PYTHONPATH": str(ROOT)},
     )
     assert r.returncode == 0, r.stderr[-2000:]
     assert "usage" in r.stdout.lower()
@@ -226,6 +230,9 @@ def test_import_safe_script_loads_as_module(t, monkeypatch, tmp_path):
     if missing:
         pytest.skip(skip_reason(missing))
     monkeypatch.chdir(tmp_path)
+    if t.get("module"):
+        importlib.import_module(t["module"])
+        return
     spec = importlib.util.spec_from_file_location(f"_cmt_{t['id']}", ROOT / t["path"])
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -266,3 +273,43 @@ def test_json_tools_offer_the_option(t):
 @pytest.mark.parametrize("t", params(lambda t: t["language"] == "notebook"))
 def test_notebook_is_valid_json(t):
     assert "cells" in json.loads(source(t))
+
+
+# ----------------------------------------------------------------------------- per-code folders
+
+
+def test_per_code_folders_are_generated_from_the_registry():
+    """vasp/, qe/, siesta/, orca/, gaussian/ hold exactly the generated entry scripts and READMEs."""
+    from compmattools import layout
+
+    expected = layout.expected_files(ROOT)
+    for path, text in expected.items():
+        assert path.is_file(), f"missing {path.relative_to(ROOT)}: run python -m compmattools.layout"
+        assert path.read_text() == text, f"{path.relative_to(ROOT)} differs: run python -m compmattools.layout"
+    for code in layout.CODES:
+        on_disk = set((ROOT / code).iterdir())
+        assert on_disk - set(expected) == set(), f"unexpected files in {code}/"
+
+
+def test_every_analysis_is_either_available_or_explained_for_every_code():
+    from compmattools import layout
+
+    for script, (module, tid, title, codes, reasons) in layout.ANALYSES.items():
+        for code in layout.CODES:
+            assert code in codes or reasons.get(code), f"{script}: no reason given for {code}"
+        entry = next(t for t in TOOLS if t["id"] == tid)
+        assert set(entry["per_code_scripts"]) == set(codes), tid
+        assert set(entry["not_available"]) == set(layout.CODES) - set(codes), tid
+
+
+@pytest.mark.parametrize("script", sorted(__import__("compmattools.layout", fromlist=["x"]).ANALYSES))
+def test_one_entry_script_per_analysis_answers_help(script, tmp_path):
+    from compmattools import layout
+
+    code = layout.ANALYSES[script][3][-1]  # the last supported code, often not VASP
+    r = subprocess.run([sys.executable, str(ROOT / code / f"{script}.py"), "--help"], cwd=tmp_path,
+                       capture_output=True, text=True, timeout=120, env={**os.environ, "MPLBACKEND": "Agg"})
+    if r.returncode != 0 and "ModuleNotFoundError" in r.stderr and "compmattools" not in r.stderr.split("ModuleNotFoundError")[-1]:
+        pytest.skip("optional dependency missing: " + r.stderr.strip().splitlines()[-1])
+    assert r.returncode == 0, r.stderr[-1500:]
+    assert "usage" in r.stdout.lower()

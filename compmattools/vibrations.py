@@ -184,3 +184,66 @@ def lorentzian_spectrum(freqs, intensities, x, fwhm=15.0):
     g = fwhm / 2
     f = np.asarray(freqs)[None, :]
     return (np.asarray(intensities)[None, :] * (g / np.pi) / ((x[:, None] - f) ** 2 + g * g)).sum(axis=1)
+
+
+def read_normal_modes(path, code: Optional[str] = None):
+    """Harmonic frequencies (eV; negative = imaginary) and normal-mode vectors [nmodes, 3N] as Cartesian
+    displacement patterns, from ORCA ('VIBRATIONAL FREQUENCIES' + 'NORMAL MODES'; the 6 or 5 zero modes
+    are dropped) or Gaussian 16 ('Frequencies --' blocks with 'Atom AN X Y Z' rows; printed to 2 decimals
+    unless freq=hpmodes, which is not parsed here)."""
+    from .io import detect_code
+
+    path = Path(path)
+    code = code or detect_code(path)
+    lines = path.read_text(errors="ignore").splitlines()
+    cm1_to_eV = 1.0 / 8065.543937  # CODATA 2018: 1 eV = 8065.543937 cm^-1
+    if code == "orca":
+        i = max(k for k, l in enumerate(lines) if l.strip() == "VIBRATIONAL FREQUENCIES")
+        freqs = []
+        for l in lines[i + 1:]:
+            m = re.match(r"^\s*(\d+):\s+(-?[\d.]+)\s+cm\*\*-1", l)
+            if m:
+                freqs.append(float(m.group(2)))
+            elif freqs and not l.strip():
+                break
+        n3 = len(freqs)
+        j = max(k for k, l in enumerate(lines) if l.strip() == "NORMAL MODES")
+        modes = np.zeros((n3, n3))
+        cols = []
+        for l in lines[j + 1:]:
+            t = l.split()
+            if not t:
+                continue
+            if all(x.isdigit() for x in t):
+                cols = [int(x) for x in t]
+                continue
+            if re.match(r"^\s*\d+\s+-?\d+\.\d+", l) and cols:
+                r = int(t[0])
+                for c, v in zip(cols, t[1:]):
+                    modes[c, r] = float(v)
+                if r == n3 - 1 and cols[-1] == n3 - 1:
+                    break
+            elif cols and re.match(r"^\s*[A-Z]{3,}", l.strip()) and "Point" not in l:
+                break
+        keep = np.abs(np.array(freqs)) > 1e-6
+        return np.array(freqs)[keep] * cm1_to_eV, modes[keep]
+    if code == "gaussian":
+        starts = [k for k, l in enumerate(lines) if "Harmonic frequencies (cm**-1)" in l]
+        block = lines[starts[-1]:] if starts else lines
+        freqs, vecs, cur = [], [], None
+        for l in block:
+            s = l.strip()
+            if s.startswith("Frequencies --"):
+                f = [float(x) for x in s.split("--")[1].split()]
+                freqs += f
+                cur = [[] for _ in f]
+                vecs.append(cur)
+            elif cur is not None and re.match(r"^\d+\s+\d+\s+-?\d+\.\d+", s):
+                t = s.split()[2:]
+                for k in range(len(cur)):
+                    cur[k] += [float(x) for x in t[3 * k:3 * k + 3]]
+            elif "Thermochemistry" in s:
+                break
+        modes = np.array([m for block_ in vecs for m in block_])
+        return np.array(freqs) * cm1_to_eV, modes
+    raise ValueError(f"normal modes are read from ORCA or Gaussian output, not {code}")

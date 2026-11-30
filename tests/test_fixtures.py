@@ -46,7 +46,7 @@ def test_gaussian_occupied_orbitals_match_electron_count(name):
 
 
 def test_gaussian_reader_agrees_with_gap_tool():
-    """The shared reader and gaussian16/g16_homo_lumo_gap.py (separate parser, 27.2114 eV/Ha)."""
+    """The shared reader and legacy/gaussian/g16_homo_lumo_gap.py (separate parser, 27.2114 eV/Ha)."""
     g16 = compmattools.load_tool("g16_homo_lumo_gap")
     r = g16.gaps(G16 / "dvb_sp.out")
     ed = io.read_eigenvalues(G16 / "dvb_sp.out").edges()

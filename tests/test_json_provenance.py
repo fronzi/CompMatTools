@@ -1,6 +1,6 @@
 """End-to-end check of --json and provenance on the benchmark CSVs shipped in the repository.
 
-These CSVs are real timings committed by the author (HPCbenchmarking/). The check is on
+These CSVs are real timings committed by the author (hpc/). The check is on
 the bookkeeping (definitions, files, hashes), not on the timings themselves.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-CSV = ROOT / "HPCbenchmarking" / "SCF_222_111kp.csv"
+CSV = ROOT / "hpc" / "SCF_222_111kp.csv"
 
 
 def env():
