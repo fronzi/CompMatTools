@@ -34,6 +34,25 @@ jobs:
           MPLBACKEND: Agg
         run: python -m pytest -q -rs
 
+  defects:
+    # The Freysoldt (FNV) tests need pymatgen-analysis-defects; elsewhere they skip.
+    # doped is left out: it does not import in the test environments (see catalog.json).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]" pymatgen-analysis-defects
+      - name: Freysoldt tests (must run, not skip)
+        env:
+          MPLBACKEND: Agg
+          COMPMATTOOLS_REQUIRE_DEFECTS: "1"
+        run: python -m pytest -q -rs tests/test_freysoldt.py
+
   secret-scan:
     runs-on: ubuntu-latest
     steps:

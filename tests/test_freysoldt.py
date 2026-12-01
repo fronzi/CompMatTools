@@ -9,11 +9,17 @@
    equals the electrostatic term.
 """
 
+import os
+
 import numpy as np
 import pytest
 
-pytest.importorskip("pymatgen.analysis.defects.corrections.freysoldt",
-                    reason="pymatgen-analysis-defects not installed (optional extra [defects])")
+if os.environ.get("COMPMATTOOLS_REQUIRE_DEFECTS"):
+    # the CI 'defects' job sets this, so a broken install fails instead of skipping silently
+    import pymatgen.analysis.defects.corrections.freysoldt  # noqa: F401
+else:
+    pytest.importorskip("pymatgen.analysis.defects.corrections.freysoldt",
+                        reason="pymatgen-analysis-defects not installed (optional extra [defects])")
 
 from pymatgen.analysis.defects.corrections.freysoldt import get_freysoldt_correction, perform_es_corr  # noqa: E402
 from pymatgen.analysis.defects.utils import QModel  # noqa: E402
