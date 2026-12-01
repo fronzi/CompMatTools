@@ -206,7 +206,13 @@ def score_matches(matches):
 # ======= Near-commensurate fallback =======
 def best_near_commensurate(film_str: Structure, sub_str: Structure,
                            max_multi_film=18, max_multi_sub=12,
-                           max_cells=3000):
+                           max_cells=3000, max_area_mismatch=0.10):
+    """Film and substrate supercells (upper-triangular 2x2 matrices) whose in-plane cells nearly coincide.
+
+    Pairs are tried in order of increasing film supercell area, and only pairs whose areas differ by
+    less than max_area_mismatch count towards max_cells: a commensurate cell needs equal areas, and the
+    smallest cells come first. (The original loop spent the whole max_cells budget on the first two film
+    matrices and never reached a 2 x 2 film cell.) Returns the 10 best by score, then area."""
     def mats(limit):
         for h11 in range(1, limit + 1):
             for h22 in range(1, limit + 1):
@@ -227,9 +233,15 @@ def best_near_commensurate(film_str: Structure, sub_str: Structure,
         g = np.degrees(np.arccos(cosg))
         return aL,bL,g
 
+    det = lambda M: int(round(abs(np.linalg.det(M))))  # noqa: E731
+    film_mats = sorted(mats(max_multi_film), key=det)
+    sub_mats = sorted(mats(max_multi_sub), key=det)
+    aF_unit, aS_unit = area_ab(film_str.lattice.matrix), area_ab(sub_str.lattice.matrix)
     cand, count = [], 0
-    for Mf in mats(max_multi_film):
-        for Ms in mats(max_multi_sub):
+    for Mf in film_mats:
+        for Ms in sub_mats:
+            if abs(aF_unit * det(Mf) / (aS_unit * det(Ms)) - 1) > max_area_mismatch:
+                continue
             count += 1
             if count > max_cells:
                 break
