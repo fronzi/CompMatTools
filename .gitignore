@@ -4,6 +4,7 @@ __pycache__/
 .DS_Store
 *.png
 !/logo.png
+!docs/gallery/*.png
 *.pdf
 *.csv
 !HPCbenchmarking/*.csv

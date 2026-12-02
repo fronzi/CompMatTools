@@ -1,0 +1,10 @@
+Caveats for lv.pdf / .png (tool: energy_levels; written 2026-12-02T01:11:58+00:00)
+
+Inputs:
+  - dvb_sp.out
+
+Read before using the figure:
+  - Levels of dvb_sp.out (gaussian) at k-point index 0.
+  - Thick bars occupied, thin light bars empty (occupations from the file, or E <= E_F when absent); levels within 0.01 eV are drawn side by side as one degenerate set (xN).
+  - Kohn-Sham eigenvalues are not excitation energies; level positions depend on the functional.
+  - Occupied = 'occ.' eigenvalues, empty = 'virt.' eigenvalues, first block after the last SCF Done; 1 Ha = 27.211386 eV.

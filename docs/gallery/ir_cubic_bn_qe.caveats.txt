@@ -1,0 +1,11 @@
+Caveats for bn.pdf / .png (tool: vibrational_spectrum; written 2026-12-02T01:12:19+00:00)
+
+Inputs:
+  - bn_dynmat.out
+
+Read before using the figure:
+  - Stick intensities from bn_dynmat.out (qe); IR in (D/Å)$^2$/amu.
+  - Lorentzian broadening, FWHM = 15.0 cm^-1; each panel normalised to its maximum; modes within 0.5 cm^-1 are one band (summed stick, label 'f (xN)'); the strongest band's intensity is in the title.
+  - Harmonic frequencies, no scaling factor applied.
+  - Raman activities are not Raman intensities (no laser-frequency or temperature factor).
+  - 3 zero mode(s) with |f| <= 5 cm^-1 (acoustic translations) not drawn.

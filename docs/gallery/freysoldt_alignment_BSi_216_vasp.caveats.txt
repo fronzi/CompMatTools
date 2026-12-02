@@ -1,0 +1,15 @@
+Caveats for fnv.pdf / .png (tool: freysoldt_nv; written 2026-12-02T01:12:29+00:00)
+
+Inputs:
+  - OUTCAR
+  - OUTCAR
+  - OUTCAR
+  - LOCPOT
+  - LOCPOT
+  - vasprun.xml
+
+Read before using the figure:
+  - FNV correction (Freysoldt, Neugebauer, Van de Walle 2009) from pymatgen-analysis-defects: Gaussian model charge (1 Bohr), isotropic dielectric constant 14.015399, alignment averaged over the three axes.
+  - eps(0/-1) = [E(0) - E(q) - E_corr(q)] / q - E_VBM(bulk); E_VBM is the bulk Kohn-Sham VBM.
+  - Potentials: VASP LOCPOT (eV).
+  - Kohn-Sham band gap of the functional used; not a quasiparticle gap.

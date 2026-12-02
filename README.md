@@ -72,6 +72,28 @@ serif, open axes, light grid); `--style both` writes both. The palette is colour
 (Okabe-Ito). Each figure is saved as vector PDF and 300 dpi PNG with a `<stem>.caveats.txt`
 (the assumptions a reader needs) and a provenance record. `--no-plot` gives the numbers only.
 
+### Examples
+
+Made by the per-code scripts from the public test files (cclib, pymatgen), small validation runs (Si, c-BN, B in Si; not production settings) and one synthetic benchmark. Regenerate with `python docs/gallery/make_gallery.py`; each figure's caveats are next to it in [`docs/gallery/`](docs/gallery/).
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/gallery/bands_dos_si_qe.png" alt="bands_dos_si_qe"><br><sub><b>Band structure with DOS panel</b> (QE, Si, PBE). Gap, edges and the indirect/direct kind are found and marked automatically. <code>qe/bands.py si_bands.out --labels L G X --label-index 0 30 60 --dos si_nscf.out</code></sub></td>
+<td width="50%" valign="top"><img src="docs/gallery/pdos_si_qe.png" alt="pdos_si_qe"><br><sub><b>Projected DOS</b> (QE projwfc.x, Si). Total and projections in states/eV per spin for every code, so the projections sit under the total. <code>qe/dos.py si_nscf.out --pdos .</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/gallery/ir_raman_divinylbenzene_g16.png" alt="ir_raman_divinylbenzene_g16"><br><sub><b>IR and Raman spectra</b> (Gaussian 16, divinylbenzene, cclib test file). Degenerate modes are one band; the strongest band's absolute intensity is in the title. <code>gaussian/vibrations.py dvb_raman.out</code></sub></td>
+<td width="50%" valign="top"><img src="docs/gallery/ir_cubic_bn_qe.png" alt="ir_cubic_bn_qe"><br><sub><b>IR of a crystal</b> (QE ph.x + dynmat.x, c-BN at &Gamma;). The triply degenerate TO mode; its intensity equals (Z*)&sup2;/&mu; from the Born charges. <code>qe/vibrations.py bn_dynmat.out</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/gallery/levels_divinylbenzene_g16.png" alt="levels_divinylbenzene_g16"><br><sub><b>Orbital levels</b> (Gaussian 16, divinylbenzene). Occupied thick, empty thin, relative to the HOMO; degenerate levels are grouped. <code>gaussian/levels.py dvb_sp.out</code></sub></td>
+<td width="50%" valign="top"><img src="docs/gallery/bands_si_qe_modern_style.png" alt="bands_si_qe_modern_style"><br><sub><b>The same band structure in the <code>modern</code> style</b> (slides): sans serif, open axes, light grid. <code>--style modern</code>; <code>--style both</code> writes both.</sub></td>
+</tr>
+</table>
+
+<p><img src="docs/gallery/diffusion_ornstein_uhlenbeck_synthetic.png" alt="diffusion_ornstein_uhlenbeck_synthetic" width="100%"><br><sub><b>Diffusion from MD</b> (synthetic Ornstein&ndash;Uhlenbeck trajectory, exact D = 1&times;10<sup>&minus;5</sup> cm&sup2;/s). (a) velocity autocorrelation, (b) running Green&ndash;Kubo integral with the Green&ndash;Kubo and Einstein values and their block errors, (c) MSD with the linear fit. <code>vasp/vacf.py traj.extxyz --timestep 1 --max-lag 1000</code></sub></p>
+<p><img src="docs/gallery/freysoldt_alignment_BSi_216_vasp.png" alt="freysoldt_alignment_BSi_216_vasp" width="100%"><br><sub><b>Freysoldt (FNV) potential alignment</b> (VASP, B<sub>Si</sub><sup>&minus;</sup> in a 216-atom Si cell). DFT potential difference, model long-range potential and their difference along each axis; the short-range part is flat in the sampling region (shaded). <code>vasp/freysoldt.py --bulk-out ... --charge -1 --dielectric ...</code></sub></p>
+
 ## Catalogue
 
 Every script is described in [`catalog.json`](catalog.json) (machine-readable)

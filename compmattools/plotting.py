@@ -91,15 +91,35 @@ def band_structure(ax, bp, reference="auto", window=(-4, 4), show_gap=True, colo
         ax.plot([x[kv]], [vbm - e0], "o", ms=3.5, mfc="white", mec=style.INK, mew=0.8, zorder=5, clip_on=False)
         ax.plot([x[kc]], [cbm - e0], "o", ms=3.5, mfc="white", mec=style.INK, mew=0.8, zorder=5, clip_on=False)
         kind = "direct" if kv == kc else "indirect"
-        # No band enters the gap, so only the two edge markers can collide with the label: put it at
-        # the candidate position farthest (in axes fraction) from both.
+        # No band enters the gap, so only the two edge markers can collide with the label. The box is
+        # measured (its size depends on the style's font); the first variant that fits beside the markers is
+        # used: full label, smaller font, short label (the gap kind is also in the JSON and the caveats).
+        r = ax.figure.canvas.get_renderer()
+        axw = ax.get_window_extent(r)
         span = float(x.max() - x.min()) or 1.0
         marks = [(x[kv] - x.min()) / span, (x[kc] - x.min()) / span]
-        # (the label is about a third of the axes wide, so its centre stays between 0.25 and 0.75)
-        xl = max((0.5, 0.25, 0.75), key=lambda c: min(abs(c - m) for m in marks))
-        ax.text(xl, (vbm + cbm) / 2 - e0, rf"$E_\mathrm{{g}}$ = {cbm - vbm:.2f} eV ({kind})",
-                transform=ax.get_yaxis_transform(), ha="center", va="center", fontsize="small",
-                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85), zorder=6)
+        ylo, yhi = ax.get_ylim()
+        gap_h = (cbm - vbm) / (yhi - ylo)                        # gap height, axes fraction
+        mark_h = 4.0 / axw.height                                # marker radius (3.5 pt) plus a margin
+        y = (vbm + cbm) / 2 - e0
+        variants = [("small", rf"$E_\mathrm{{g}}$ = {cbm - vbm:.2f} eV ({kind})"),
+                    ("x-small", rf"$E_\mathrm{{g}}$ = {cbm - vbm:.2f} eV ({kind})"),
+                    ("x-small", rf"$E_\mathrm{{g}}$ = {cbm - vbm:.2f} eV")]
+        for k, (size, label) in enumerate(variants):
+            txt = ax.text(0.5, y, label, transform=ax.get_yaxis_transform(), ha="center", va="center", fontsize=size,
+                          bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85), zorder=6)
+            ax.figure.draw_without_rendering() if hasattr(ax.figure, "draw_without_rendering") else None
+            box = txt.get_bbox_patch().get_window_extent(r)
+            w, h = box.width / axw.width, box.height / axw.height
+            lo, hi = w / 2 + 0.01, 1 - w / 2 - 0.01
+            cands = np.linspace(lo, hi, 61) if hi > lo else np.array([0.5])
+            clear = np.array([min(abs(c - m) - w / 2 - mark_h * axw.height / axw.width for m in marks) for c in cands])
+            fits_vertically = h + 2 * mark_h <= gap_h
+            best = int(np.argmax(clear))
+            if fits_vertically or clear[best] > 0 or k == len(variants) - 1:
+                txt.set_x(float(cands[best]))
+                break
+            txt.remove()
         info.update(gap_eV=float(cbm - vbm), gap_kind=kind, VBM_eV=float(vbm), CBM_eV=float(cbm))
     else:
         info.update(gap_eV=0.0 if edges is None or not gapped else None)

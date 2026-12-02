@@ -1,0 +1,12 @@
+Caveats for dos.pdf / .png (tool: dos_plot; written 2026-12-02T01:12:16+00:00)
+
+Inputs:
+  - si_nscf.out
+  - qe
+
+Read before using the figure:
+  - Total DOS: eigenvalues of si_nscf.out (qe) broadened with Gaussians of sigma = 0.1 eV and the k-point weights; it is not the tetrahedron DOS.
+  - Energies relative to VBM = 6.2147 eV.
+  - Spin down (if any) is drawn with negative sign.
+  - Projected DOS from qe (qe), as written by the code (its own smearing); projections onto atomic orbitals do not sum to the total DOS in general.
+  - Occupied = E <= E_F (pw.x 'Fermi energy' or 'highest occupied level' line).

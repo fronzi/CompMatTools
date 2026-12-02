@@ -1,0 +1,13 @@
+Caveats for diffusion.pdf / .png (tool: vacf_from_md; written 2026-12-02T01:12:06+00:00)
+
+Inputs:
+  - ou.extxyz
+
+Read before using the figure:
+  - Velocities are central finite differences of unwrapped positions (frame interval 1 fs); it must be short compared with the velocity correlation time.
+  - Green-Kubo D is the mean of the running integral over 0.5-1 of the lag range (solid bar in b; window shaded); flagged when it drifts by more than 10% across the window and by more than two block standard errors.
+  - Einstein D is the slope / 6 of a linear fit to the MSD over 0.4-0.9 of the lag range (dashed line in c, window shaded; dashed bar in b); flagged when the local slope changes by more than 10% across the window and by more than two block standard errors. Values in b: D(error in the last digits).
+  - Both windows are fractions of the lag range: with a lag range of only a few velocity correlation times both estimates are biased low (exponential VACF, 6 tau: Green-Kubo ~2 %, Einstein ~8 %); the drift and linearity checks flag the large cases only.
+  - Error bands: standard error over 5 contiguous blocks; blocks must be longer than the correlation time, otherwise the error is underestimated.
+  - Both estimators use the same trajectory, so their agreement checks the numerical choices, not the sampling.
+  - No centre-of-mass drift correction; unwrapping assumes no atom moves more than half a cell per frame.

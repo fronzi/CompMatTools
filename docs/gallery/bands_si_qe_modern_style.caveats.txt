@@ -1,0 +1,9 @@
+Caveats for bands_modern.pdf / .png (tool: band_structure; written 2026-12-02T01:12:13+00:00)
+
+Inputs:
+  - si_bands.out
+
+Read before using the figure:
+  - Bands from si_bands.out (qe); spin up solid, spin down dashed when spin-polarised.
+  - The gap is read from the bands on this path only; it can differ from the gap on the full Brillouin zone.
+  - Path coordinate in 1/Angstrom.

@@ -1,0 +1,10 @@
+Caveats for ir.pdf / .png (tool: vibrational_spectrum; written 2026-12-02T01:11:56+00:00)
+
+Inputs:
+  - dvb_raman.out
+
+Read before using the figure:
+  - Stick intensities from dvb_raman.out (gaussian); IR in km/mol, Raman activity in Å$^4$/amu.
+  - Lorentzian broadening, FWHM = 15.0 cm^-1; each panel normalised to its maximum; modes within 0.5 cm^-1 are one band (summed stick, label 'f (xN)'); the strongest band's intensity is in the title.
+  - Harmonic frequencies, no scaling factor applied.
+  - Raman activities are not Raman intensities (no laser-frequency or temperature factor).
