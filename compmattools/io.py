@@ -125,9 +125,14 @@ class BandPath:
 
 @dataclass
 class ProjectedDOS:
+    """Projected DOS in states/eV PER SPIN CHANNEL for every code, the unit of broadened_dos().
+
+    The programs differ: QE projwfc.x and VASP include the spin degeneracy in spin-unpolarised runs
+    (the DOS integrates to the number of electrons), SIESTA does not (it integrates to half of it).
+    The readers divide QE and VASP unpolarised data by 2, so the projections can be drawn on the total."""
     energies: np.ndarray                   # [ne] eV
-    total: Optional[np.ndarray] = None     # [nspin, ne] states/eV
-    projections: dict = field(default_factory=dict)  # label -> [nspin, ne] states/eV
+    total: Optional[np.ndarray] = None     # [nspin, ne] states/eV per spin
+    projections: dict = field(default_factory=dict)  # label -> [nspin, ne] states/eV per spin
     efermi: Optional[float] = None
     code: str = ""
     source: str = ""
@@ -233,9 +238,23 @@ def _eig_qe(path: Path) -> Eigenvalues:
     atoms = read(str(path), format="espresso-out", index=-1)
     ev = _from_ase_calc(atoms.calc)
     ev.occupations = None  # pw.x does not print occupations by default; use E_F
-    ev.notes.append("Occupied = E <= E_F (pw.x 'Fermi energy' or 'highest occupied level' line).")
     if ev.efermi is None:
-        raise ValueError(f"no Fermi energy or highest occupied level in {path}")
+        # calculation = 'bands' prints neither line. Without smearing the system is treated as an
+        # insulator: the lowest N_el / 2 bands (spin-unpolarised) are occupied at every k-point.
+        m = re.search(r"number of electrons\s*=\s*([\d.]+)", Path(path).read_text(errors="ignore"))
+        nel = float(m.group(1)) if m else None
+        if nel is None or ev.nspin != 1 or abs(nel / 2 - round(nel / 2)) > 1e-6:
+            raise ValueError(f"no Fermi energy or highest occupied level in {path}, and the band filling cannot be "
+                             "inferred (needs a spin-unpolarised run with an even number of electrons)")
+        nocc = int(round(nel / 2))
+        occ = np.zeros_like(ev.energies)
+        occ[..., :nocc] = 1.0
+        ev.occupations = occ
+        ev.efermi = float(ev.energies[..., nocc - 1].max())
+        ev.notes.append(f"No Fermi level in this pw.x output (a 'bands' run): the lowest {nocc} bands "
+                        f"(N_el = {nel:g}) are taken as occupied (insulator assumed); E_F set to their maximum.")
+        return ev
+    ev.notes.append("Occupied = E <= E_F (pw.x 'Fermi energy' or 'highest occupied level' line).")
     return ev
 
 
@@ -414,6 +433,9 @@ def read_projected_dos(path, code: str | None = None) -> ProjectedDOS:
         spins = sorted(cd.densities, key=lambda s: -s.value)
         total = np.array([cd.densities[s] for s in spins])
         proj = {str(el): np.array([d.densities[s] for s in spins]) for el, d in cd.get_element_dos().items()}
+        if len(spins) == 1:  # ISPIN = 1: VASP's DOS counts both spins; the library's unit is per spin
+            total = total / 2
+            proj = {k: v / 2 for k, v in proj.items()}
         return ProjectedDOS(np.asarray(cd.energies), total, proj, float(cd.efermi), "vasp", str(path))
     if code == "qe":
         return _pdos_qe(path)
@@ -450,6 +472,9 @@ def _pdos_qe(path: Path) -> ProjectedDOS:
     if tot_files:
         data = np.loadtxt(tot_files[0], comments="#")
         total = (data[:, 1:3] if nspin == 2 else data[:, 1:2]).T
+    if nspin == 1:  # projwfc.x counts both spins in an unpolarised run; the library's unit is per spin
+        proj = {k: v / 2 for k, v in proj.items()}
+        total = None if total is None else total / 2
     return ProjectedDOS(energies, total, proj, None, "qe", str(path))
 
 

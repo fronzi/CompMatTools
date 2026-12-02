@@ -21,6 +21,7 @@ import numpy as np
 # 1 sqrt(eV / (Angstrom^2 amu)) as a wavenumber, from SI constants (CODATA 2018):
 # sqrt(1.602176634e-19 J / (1e-20 m^2 * 1.66053906660e-27 kg)) / (2 pi c), c = 2.99792458e10 cm/s
 EV_A2_AMU_TO_CM1 = np.sqrt(1.602176634e-19 / (1e-20 * 1.66053906660e-27)) / (2 * np.pi * 2.99792458e10)
+THZ_TO_CM1 = 1e12 / 2.99792458e10
 
 
 @dataclass
@@ -144,7 +145,10 @@ def _vasp(path: Path) -> Spectrum:
     """IR intensities from vasprun.xml: I_m = sum_a |sum_{s,b} Z*_{s,ab} e_{m,sb} / sqrt(M_s)|^2 (e^2/amu).
 
     Uses <dynmat> (mass-weighted Hessian eigenvalues and eigenvectors, IBRION = 7 or 8) and the
-    Born effective charges (LEPSILON = .TRUE.). Frequencies from sqrt(-eigenvalue), eV/(A^2 amu)."""
+    Born effective charges (LEPSILON = .TRUE.). Frequencies from sqrt(-eigenvalue). The unit of the
+    eigenvalues depends on the VASP version: eV/(A^2 amu) in VASP 5 (5.4.1 checked), THz^2 in VASP 6
+    (6.4.3 checked: sqrt equals the OUTCAR frequency in THz to 7 digits). The version is read from
+    <generator>; with an OUTCAR in the same directory the result is checked against its 'f =' lines."""
     import xml.etree.ElementTree as ET
 
     if path.suffix == ".gz":
@@ -166,18 +170,37 @@ def _vasp(path: Path) -> Spectrum:
     atoms = [int(rc.findall("c")[1].text) - 1 for rc in root.find(".//array[@name='atoms']").find("set").findall("rc")]
     m = np.array([mass_of_type[t] for t in atoms])
     nat = len(m)
-    freqs = np.sign(-ev) * np.sqrt(np.abs(ev)) * EV_A2_AMU_TO_CM1  # negative = imaginary
+    ver = (root.findtext(".//generator/i[@name='version']") or "").strip()
+    major = int(ver.split(".")[0]) if ver[:1].isdigit() else None
+    units = {"THz^2": THZ_TO_CM1, "eV/(A^2 amu)": EV_A2_AMU_TO_CM1}
+    unit = "THz^2" if (major or 0) >= 6 else "eV/(A^2 amu)"
+    notes = [f"VASP {ver or '(version not found)'}: <dynmat> eigenvalues taken in {unit}."]
+    outcar = path.parent / "OUTCAR"
+    if outcar.is_file():
+        ref = [float(x) for x in re.findall(r"f(?:/i)?\s*=\s*[\d.]+ THz\s+[\d.]+ 2PiTHz\s+([\d.]+) cm-1",
+                                            outcar.read_text(errors="ignore"))]
+        if ref:
+            top = np.sqrt(np.abs(ev)).max()
+            match = [u for u, k in units.items() if abs(top * k - max(ref)) <= 1e-3 * max(ref)]
+            if not match:
+                raise ValueError(f"<dynmat> eigenvalues of {path} match the OUTCAR frequencies in neither "
+                                 f"{' nor '.join(units)} (largest {max(ref):.2f} cm^-1 in OUTCAR)")
+            if match[0] != unit:
+                notes.append(f"Unit corrected to {match[0]} by the OUTCAR frequencies next to the file.")
+            unit = match[0]
+            notes.append("Frequencies checked against the OUTCAR 'f =' lines (largest within 0.1 %).")
+    freqs = np.sign(-ev) * np.sqrt(np.abs(ev)) * units[unit]  # negative = imaginary
     if born is None:
         return Spectrum(freqs, None, None, "",
-                        notes=["No Born effective charges (LEPSILON = .FALSE.): frequencies only, no IR intensities.",
-                               "Negative frequencies stand for imaginary modes."])
+                        notes=notes + ["No Born effective charges (LEPSILON = .FALSE.): frequencies only, no IR intensities.",
+                                       "Negative frequencies stand for imaginary modes."])
     Z = np.array([[r.text.split() for r in s.findall("v")] for s in born.findall("set")], float)  # [nat,3,3]
     disp = vecs.reshape(len(ev), nat, 3) / np.sqrt(m)[None, :, None]
     dmu = np.einsum("sab,msb->ma", Z, disp)
     ir = (dmu ** 2).sum(axis=1)
     return Spectrum(freqs, ir, None, "e$^2$/amu",
-                    notes=["IR intensities computed from Born charges and dynmat eigenvectors (Gamma point).",
-                           "Negative frequencies stand for imaginary modes."])
+                    notes=notes + ["IR intensities computed from Born charges and dynmat eigenvectors (Gamma point).",
+                                   "Negative frequencies stand for imaginary modes."])
 
 
 def lorentzian_spectrum(freqs, intensities, x, fwhm=15.0):

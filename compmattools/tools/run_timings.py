@@ -48,6 +48,17 @@ def run_timing(path, code=None):
     elif code == "siesta":
         m = re.findall(r"Elapsed wall time \(sec\)\s*=\s*([\d.]+)", text)
         secs = float(m[-1]) if m else None
+        if secs is None:
+            # SIESTA 5 writes the total to <label>.times ("Total elapsed wall-clock time (sec) = ...")
+            lab = re.search(r"^\s*SystemLabel\s+(\S+)", text, re.M | re.I)
+            cands = [Path(path).with_name(f"{lab.group(1)}.times")] if lab else []
+            cands.append(Path(path).with_suffix(".times"))
+            for t in cands:
+                if t.is_file():
+                    m = re.findall(r"Total elapsed wall-clock time \(sec\)\s*=\s*([\d.]+)", t.read_text(errors="ignore"))
+                    if m:
+                        secs = float(m[-1])
+                        break
         c = re.search(r"Running on\s+(\d+)\s+nodes in parallel", text)
         cores = int(c.group(1)) if c else 1 if "Running in serial mode" in text else None
     elif code == "orca":

@@ -26,6 +26,30 @@ def _edges_from(energies, efermi):
     return vbm, cbm, iv[1], ic[1], iv[0], ic[0]
 
 
+def band_info(bp, reference="auto"):
+    """Reference and gap of a BandPath without drawing it (the numbers band_structure() reports):
+    {'reference', 'reference_eV', and when gapped 'gap_eV', 'gap_kind', 'VBM_eV', 'CBM_eV'}."""
+    e = bp.energies
+    if e.shape[0] == 2 and np.allclose(e[0], e[1], atol=1e-4):
+        e = e[:1]
+    ef = bp.efermi if bp.efermi is not None else 0.0
+    edges = _edges_from(e, ef)
+    gapped = edges is not None and edges[1] - edges[0] > 1e-3
+    if reference == "auto":
+        reference = "VBM" if gapped else "E_F"
+    e0 = {"E_F": ef, "VBM": edges[0] if edges else ef}.get(reference, reference)
+    if not isinstance(e0, (int, float, np.floating)):
+        raise ValueError(f"reference {reference!r} not available")
+    info = {"reference": reference if isinstance(reference, str) else "user", "reference_eV": float(e0)}
+    if gapped:
+        vbm, cbm, kv, kc, *_ = edges
+        info.update(gap_eV=float(cbm - vbm), gap_kind="direct" if kv == kc else "indirect",
+                    VBM_eV=float(vbm), CBM_eV=float(cbm))
+    else:
+        info.update(gap_eV=0.0 if edges is None or not gapped else None)
+    return info
+
+
 def band_structure(ax, bp, reference="auto", window=(-4, 4), show_gap=True, color=None, label=None, linestyle=None):
     """Draw a BandPath. reference: 'auto' (VBM if gapped, else E_F), 'E_F', 'VBM' or a number (eV).
 
@@ -67,7 +91,13 @@ def band_structure(ax, bp, reference="auto", window=(-4, 4), show_gap=True, colo
         ax.plot([x[kv]], [vbm - e0], "o", ms=3.5, mfc="white", mec=style.INK, mew=0.8, zorder=5, clip_on=False)
         ax.plot([x[kc]], [cbm - e0], "o", ms=3.5, mfc="white", mec=style.INK, mew=0.8, zorder=5, clip_on=False)
         kind = "direct" if kv == kc else "indirect"
-        ax.text(0.5, (vbm + cbm) / 2 - e0, rf"$E_\mathrm{{g}}$ = {cbm - vbm:.2f} eV ({kind})",
+        # No band enters the gap, so only the two edge markers can collide with the label: put it at
+        # the candidate position farthest (in axes fraction) from both.
+        span = float(x.max() - x.min()) or 1.0
+        marks = [(x[kv] - x.min()) / span, (x[kc] - x.min()) / span]
+        # (the label is about a third of the axes wide, so its centre stays between 0.25 and 0.75)
+        xl = max((0.5, 0.25, 0.75), key=lambda c: min(abs(c - m) for m in marks))
+        ax.text(xl, (vbm + cbm) / 2 - e0, rf"$E_\mathrm{{g}}$ = {cbm - vbm:.2f} eV ({kind})",
                 transform=ax.get_yaxis_transform(), ha="center", va="center", fontsize="small",
                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85), zorder=6)
         info.update(gap_eV=float(cbm - vbm), gap_kind=kind, VBM_eV=float(vbm), CBM_eV=float(cbm))
@@ -276,26 +306,49 @@ def spectrum(ax, x, y, sticks=None, xlabel="Wavenumber (cm$^{-1}$)", ylabel="Int
         ax.invert_xaxis()
 
 
-def vib_panel(ax, x, freqs, values, fwhm, color, ylabel, n_labels=6):
-    """Lorentzian-broadened stick spectrum normalised to 1, sticks at the bottom, strongest peaks labelled."""
+def group_degenerate(freqs, values, tol=0.5):
+    """Merge modes within tol (cm^-1): [(mean frequency, summed intensity, multiplicity)], sorted by frequency."""
+    f = np.asarray(freqs, float)
+    v = np.asarray(values, float)
+    order = np.argsort(f)
+    groups = []
+    for i in order:
+        if groups and f[i] - groups[-1][0][-1] <= tol:
+            groups[-1][0].append(f[i])
+            groups[-1][1].append(v[i])
+        else:
+            groups.append(([f[i]], [v[i]]))
+    return [(float(np.mean(a)), float(np.sum(b)), len(a)) for a, b in groups]
+
+
+def vib_panel(ax, x, freqs, values, fwhm, color, ylabel, n_labels=6, deg_tol=0.5):
+    """Lorentzian-broadened stick spectrum normalised to its maximum, sticks at the bottom, strongest bands
+    labelled. Degenerate modes (within deg_tol cm^-1) are one band: summed stick, one label 'f (xN)'."""
     from .vibrations import lorentzian_spectrum as lorentzian
 
     y = lorentzian(freqs, values, x, fwhm)
     top = y.max() if y.max() > 0 else 1.0
     ax.fill_between(x, 0, y / top, color=color, alpha=0.15, lw=0)
     ax.plot(x, y / top, color=color)
-    if values.max() > 0:
-        ax.vlines(freqs, 0, values / values.max() * 0.18, color=style.INK, lw=0.6, alpha=0.7)
+    bands = group_degenerate(freqs, values, deg_tol)
+    bf = np.array([b[0] for b in bands])
+    bv = np.array([b[1] for b in bands])
+    if bv.max() > 0:
+        ax.vlines(bf, 0, bv / bv.max() * 0.18, color=style.INK, lw=0.6, alpha=0.7)
     ax.set_ylabel(ylabel)
     ax.set_ylim(0, 1.22)
     ax.set_yticks([0, 0.5, 1])
-    order = np.argsort(values)[::-1][:n_labels]
-    order = [i for i in order if values[i] > 0.02 * values.max() and x[0] <= freqs[i] <= x[-1]]
+    order = np.argsort(bv)[::-1][:n_labels]
+    order = [i for i in order if bv[i] > 0.02 * bv.max() and x[0] <= bf[i] <= x[-1]]
     if order:
-        peak_y = [np.interp(freqs[i], x, y / top) for i in order]
-        xs = spread_labels([freqs[i] for i in order], 0.07 * (x[-1] - x[0]))
+        peak_y = [np.interp(bf[i], x, y / top) for i in order]
+        xs = spread_labels([bf[i] for i in order], 0.07 * (x[-1] - x[0]))
+        # keep the (centred) labels inside the axes: about 5 % of the range on each side
+        xs = np.clip(xs, x[0] + 0.05 * (x[-1] - x[0]), x[-1] - 0.05 * (x[-1] - x[0]))
         for i, py, xl in zip(order, peak_y, xs):
-            ax.annotate(f"{freqs[i]:.0f}", xy=(freqs[i], py), xytext=(xl, min(py + 0.12, 1.12)),
-                        ha="center", va="bottom", fontsize="x-small", color=style.MUTED,
+            mult = bands[i][2]
+            ax.annotate(f"{bf[i]:.0f}" + (f" (\u00d7{mult})" if mult > 1 else ""), xy=(bf[i], py),
+                        xytext=(xl, min(py + 0.12, 1.12)), ha="center", va="bottom", fontsize="x-small",
+                        color=style.MUTED,
                         arrowprops=dict(arrowstyle="-", lw=0.4, color=style.FAINT, shrinkA=0, shrinkB=1))
     return y

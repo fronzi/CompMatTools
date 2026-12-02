@@ -28,14 +28,20 @@ def main(argv=None):
     p.add_argument("--xmin", type=float)
     p.add_argument("--xmax", type=float)
     p.add_argument("--label-peaks", type=int, default=6, help="number of strongest peaks labelled (default 6)")
+    p.add_argument("--zero-tol", type=float, default=5.0,
+                   help="|frequency| below this (cm^-1) is a zero mode (acoustic translations at Gamma), neither real "
+                        "nor imaginary (default 5)")
     p.add_argument("--out", default="spectrum")
     style.add_arguments(p)
     add_json_argument(p)
     a = p.parse_args(argv)
 
     sp = vibrations.read_spectrum(a.output, a.code)
-    real = sp.freqs_cm1 > 0
-    imag = sp.freqs_cm1[~real]
+    real = sp.freqs_cm1 > a.zero_tol
+    zero = np.abs(sp.freqs_cm1) <= a.zero_tol
+    imag = sp.freqs_cm1[sp.freqs_cm1 < -a.zero_tol]
+    if zero.any():
+        print(f"{int(zero.sum())} zero mode(s) within {a.zero_tol:g} cm^-1 (translations), not drawn")
     if imag.size:
         print(f"Imaginary modes (cm^-1, shown negative): {', '.join(f'{v:.1f}' for v in imag)}")
     f = sp.freqs_cm1[real]
@@ -47,9 +53,12 @@ def main(argv=None):
         panels.append(("Raman", sp.raman, sp.raman_unit, style.BLUE))
     caveats = [f"Stick intensities from {Path(a.output).name} ({sp.code}); IR in {sp.ir_unit}"
                + (f", Raman activity in {sp.raman_unit}" if sp.raman is not None else "") + ".",
-               f"Lorentzian broadening, FWHM = {a.fwhm} cm^-1; each panel normalised to its maximum.",
+               f"Lorentzian broadening, FWHM = {a.fwhm} cm^-1; each panel normalised to its maximum; modes within 0.5 cm^-1 "
+               "are one band (summed stick, label 'f (xN)'); the strongest band's intensity is in the title.",
                "Harmonic frequencies, no scaling factor applied.",
                "Raman activities are not Raman intensities (no laser-frequency or temperature factor)."] + sp.notes
+    if zero.any():
+        caveats.append(f"{int(zero.sum())} zero mode(s) with |f| <= {a.zero_tol:g} cm^-1 (acoustic translations) not drawn.")
     if imag.size:
         caveats.append(f"{imag.size} imaginary mode(s) not drawn: {', '.join(f'{v:.1f}' for v in imag)} cm^-1.")
 
@@ -64,14 +73,18 @@ def main(argv=None):
             with style.use(name):
                 fig, axes = style.figure("onehalf", aspect=0.32 * len(panels) + 0.12, nrows=len(panels), sharex=True,
                                          squeeze=False)
+                strongest = []
                 for ax, (lab, vals, unit, col) in zip(axes[:, 0], panels):
-                    vmax = np.asarray(vals)[real].max()
+                    bands = plotting.group_degenerate(f, np.asarray(vals)[real])
+                    fb, vb, nb = max(bands, key=lambda b: b[1])
+                    strongest.append(f"strongest {lab} band {fb:.0f} cm$^{{-1}}$"
+                                     + (f" (\u00d7{nb})" if nb > 1 else "") + f": {vb:.4g} {unit}")
                     plotting.vib_panel(ax, x, f, np.asarray(vals)[real], a.fwhm, col,
-                               f"{lab}, normalised\n(1 = {vmax:.4g} {unit})" if vmax < 1000 else
-                               f"{lab}, normalised\n(1 = {vmax:.0f} {unit})", a.label_peaks)
+                                       f"{lab}\n(normalised to the\nstrongest band)", a.label_peaks)
                 axes[-1, 0].set_xlim(xmin, xmax)
                 axes[-1, 0].set_xlabel(r"Wavenumber (cm$^{-1}$)")
-                axes[0, 0].set_title(f"{Path(a.output).name} ({sp.code}); FWHM {a.fwhm:g} cm$^{{-1}}$",
+                axes[0, 0].set_title(f"{Path(a.output).name} ({sp.code}); FWHM {a.fwhm:g} cm$^{{-1}}$\n"
+                                     + "; ".join(strongest),
                                      loc="left", fontsize="x-small", color=style.MUTED)
                 outputs += style.save(fig, stem, TOOL_ID, __file__, argv, [a.output], caveats)
                 if not a.show:
@@ -84,7 +97,8 @@ def main(argv=None):
     if a.json_out:
         write_summary(a.json_out, TOOL_ID, __file__,
                       results={"code": sp.code, "ir_unit": sp.ir_unit, "raman_unit": sp.raman_unit, "modes": modes,
-                               "imaginary_modes_cm1": imag.tolist()},
+                               "imaginary_modes_cm1": imag.tolist(),
+                               "zero_modes_cm1": sp.freqs_cm1[zero].tolist(), "zero_tol_cm1": a.zero_tol},
                       inputs=[a.output], assumptions=caveats, argv=argv, outputs=outputs)
     return 0
 

@@ -66,6 +66,11 @@ def test_band_structure_ionic_chain_gap_and_edges(tmp_path):
     assert r["reference"] == "VBM" and r["reference_eV"] == pytest.approx(-delta, abs=1e-6)
     assert [lab for _, lab in r["ticks"]] == ["Γ", "X"]
     assert (tmp_path / "bands.png").is_file() and (tmp_path / "bands.caveats.txt").is_file()
+    # regression: --no-plot used to write a JSON without the gap (it was computed only while drawing)
+    assert bs.main([str(f), "--code", "siesta", "--no-plot", "--json", str(tmp_path / "np.json")]) == 0
+    r2 = read_json(tmp_path / "np.json")
+    assert {k: r2[k] for k in ("gap_eV", "gap_kind", "VBM_eV", "CBM_eV", "reference")} == \
+        {k: r[k] for k in ("gap_eV", "gap_kind", "VBM_eV", "CBM_eV", "reference")}
 
 
 # ----------------------------------------------------------------------------- dos_plot
@@ -98,7 +103,8 @@ def test_dos_one_dimensional_chain_van_hove_free_value(tmp_path):
 
 def test_dos_overlap_integral_of_two_gaussian_projections(tmp_path):
     """Two Gaussian projections (QE projwfc layout): int g1 g2 dE = exp(-d^2 / (2 s^2)) / sqrt(2 pi s^2),
-    s^2 = s1^2 + s2^2, d = mu1 - mu2. Simpson on a 0.002 eV grid."""
+    s^2 = s1^2 + s2^2, d = mu1 - mu2; / 4 because the reader converts the unpolarised files to per spin.
+    Simpson on a 0.002 eV grid."""
     from compmattools.tools import dos_plot
 
     E = np.linspace(-10, 10, 10001)
@@ -115,7 +121,8 @@ def test_dos_overlap_integral_of_two_gaussian_projections(tmp_path):
                           "--overlap", "--no-plot", "--out", str(tmp_path / "dos"), "--json", str(tmp_path / "d.json")]) == 0
     ov = read_json(tmp_path / "d.json")["overlaps_per_spin"]
     s2 = 0.3 ** 2 + 0.4 ** 2
-    exact = np.exp(-0.5 ** 2 / (2 * s2)) / np.sqrt(2 * np.pi * s2)
+    # projwfc.x files of an unpolarised run count both spins; the library works per spin (each curve / 2)
+    exact = np.exp(-0.5 ** 2 / (2 * s2)) / np.sqrt(2 * np.pi * s2) / 4
     (key, val), = ov.items()
     assert set(key.split(" vs ")) == {"Si p", "O p"}
     assert val[0] == pytest.approx(exact, rel=1e-6)

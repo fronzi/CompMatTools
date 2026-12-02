@@ -127,7 +127,8 @@ def main(argv=None):
         if a.show:
             plt.show()
     else:
-        info = {"reference": a.reference}
+        # the same numbers as the figure reports, without drawing (overlays: those of the main file)
+        info = plotting.band_info(bp, ref)
     print({k: v for k, v in info.items()})
     if a.json_out:
         write_summary(a.json_out, TOOL_ID, __file__, results={"code": bp.code, **info,
