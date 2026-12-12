@@ -167,3 +167,21 @@ def add_structure_arguments(parser, out=True):
     if out:
         parser.add_argument("--out-code", choices=WRITE_CODES, default=None,
                             help="write the result for this code (default: same family as the input, else vasp)")
+
+
+def read_frames(path, cell_from=None, fmt=None):
+    """Every frame of a trajectory (ase.Atoms list): VASP XDATCAR / vasprun.xml, QE pw.x MD output,
+    SIESTA .ANI (xyz; give the cell with cell_from), ORCA MD xyz, extxyz, or any format ASE reads."""
+    from ase.io import read
+
+    p = Path(path)
+    fmt = fmt or (guess_format(p) if not p.name.lower().endswith(".ani") else "xyz")
+    if fmt == "vasp-xml":
+        fmt = "vasp-xml"
+    frames = read(str(p), index=":", format=fmt)
+    if cell_from:
+        ref = read_structure(cell_from)
+        for f in frames:
+            f.set_cell(ref.cell)
+            f.set_pbc(ref.pbc)
+    return frames

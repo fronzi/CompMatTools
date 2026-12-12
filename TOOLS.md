@@ -940,6 +940,7 @@ Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported 
 - **Changed from the original script:**
   - --recursive DIR collects every output of --code below DIR and --csv writes one row per file (the role of the legacy BandGap_collect_save.py, now for all codes).
   - 2026-12-02 (real outputs of QE, SIESTA and VASP): the QE reader handles calculation = 'bands' outputs (no Fermi level printed): the lowest N_el/2 bands are occupied, for spin-unpolarised runs with an even electron count; otherwise it stops with a message.
+  - 2026-12-13 (adapter registry): reads every code with an eigenvalue adapter (FHI-aims, GPAW, cclib codes) and prints the reader's warnings under each result (e.g. an FHI-aims output that prints only the first k-point, where the gap is that of k-point 1: 1.13 instead of the printed 0.89 eV in ASE's Si relax.out).
 
 ## dos_plot
 
@@ -1010,8 +1011,10 @@ Kohn-Sham / molecular-orbital level diagram near the gap at one k-point, per spi
 - **Known issues:**
   - Levels within 0.01 eV are grouped as degenerate.
   - Periodic codes: grey regions mark energies beyond the levels drawn, not computed band edges.
+  - Levels more than |--emin| (default 30 eV) below the reference are not shown.
 - **Changed from the original script:**
   - --reference bulk-VBM: levels relative to the bulk-like VBM of a spin-polarised defect supercell (the role of the legacy plot_defect_levels.py, now for VASP, QE and SIESTA). The criterion pairs bands by index across spins, so it suits non-magnetic hosts.
+  - 2026-12-13 (adapter registry): --emin (default -30 eV below the reference) leaves out core states, so all-electron codes (FHI-aims; ORCA/Gaussian cores) do not take the place of valence levels; the cut is stated in the caveats. Reads every code with an eigenvalue adapter (compmattools formats), including FHI-aims, GPAW and the cclib codes.
 
 ## vibrational_spectrum
 
@@ -1036,6 +1039,7 @@ IR (and Raman, when the code prints it) spectrum: Lorentzian-broadened sticks, s
   - VASP <dynmat> eigenvalue unit by version: eV/(A^2 amu) for VASP 5 (5.4.1 checked), THz^2 for VASP >= 6 (6.4.3 checked); with an OUTCAR in the same folder the frequencies are checked against it.
 - **Changed from the original script:**
   - 2026-12-02 (real outputs of QE, SIESTA and VASP): bug fixes. (1) VASP 6 writes the <dynmat> eigenvalues in THz^2, VASP 5 in eV/(A^2 amu): frequencies from VASP 6 files were 15.63 times too high (c-BN TO mode 16284 instead of 1041.6 cm^-1). The unit now follows the VASP version in vasprun.xml and is checked against an OUTCAR next to it; the IR intensities were not affected. (2) Acoustic modes at Gamma (|f| <= --zero-tol, default 5 cm^-1) were listed as imaginary; they are now zero modes. (3) The y-axis label gave the strongest single mode as the value of 1, but the curve is normalised to its own maximum, which differs when modes are degenerate or overlap; the axis now says 'normalised to the strongest band' and the title gives that band's intensity. Degenerate modes are one band (summed, 'f (xN)').
+  - 2026-12-13 (adapter registry): reads the molecular codes handled by cclib (NWChem, Psi4, Q-Chem, Turbomole, ...), status 'delegated': the cclib mapping equals the own readers on Gaussian 16 and ORCA 5.0 files.
 
 ## vacf_from_md
 

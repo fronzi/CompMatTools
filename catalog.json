@@ -25,7 +25,7 @@
     "removed": {
       "generate_bilayer_notebook": "VASPtools/generate_bilayer.ipynb: scratch notebook with one import cell, superseded by generate_bilayers; removed in December 2026 (in git history)."
     },
-    "readers": "compmattools/io.py, structures.py and vibrations.py read VASP, QE, SIESTA, ORCA and Gaussian output (wrapping pymatgen and ASE where they have readers); READER_STATUS in io.py records which readers were run on real files. compmattools/layout.py defines which analyses exist for which code and generates the per-code folders."
+    "readers": "compmattools/io.py, structures.py and vibrations.py read VASP, QE, SIESTA, ORCA and Gaussian output (wrapping pymatgen and ASE where they have readers); compmattools/registry.py dispatches every reader (adapters in compmattools/adapters/, plugins through the entry-point group 'compmattools.adapters') and records how far each was checked: `compmattools formats`. compmattools/layout.py defines which analyses exist for which code and generates the per-code folders."
   },
   "tools": [
     {
@@ -1298,7 +1298,8 @@
       "json_output": true,
       "changes": [
         "--recursive DIR collects every output of --code below DIR and --csv writes one row per file (the role of the legacy BandGap_collect_save.py, now for all codes).",
-        "2026-12-02 (real outputs of QE, SIESTA and VASP): the QE reader handles calculation = 'bands' outputs (no Fermi level printed): the lowest N_el/2 bands are occupied, for spin-unpolarised runs with an even electron count; otherwise it stops with a message."
+        "2026-12-02 (real outputs of QE, SIESTA and VASP): the QE reader handles calculation = 'bands' outputs (no Fermi level printed): the lowest N_el/2 bands are occupied, for spin-unpolarised runs with an even electron count; otherwise it stops with a message.",
+        "2026-12-13 (adapter registry): reads every code with an eigenvalue adapter (FHI-aims, GPAW, cclib codes) and prints the reader's warnings under each result (e.g. an FHI-aims output that prints only the first k-point, where the gap is that of k-point 1: 1.13 instead of the printed 0.89 eV in ASE's Si relax.out)."
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_band_gap_from_two_band_model", "tests/test_benchmarks.py::test_electronic_gap_cli_json", "tests/test_io.py", "tests/test_fixtures.py", "tests/test_realdata.py::test_siesta_bands_and_eig_agree"], "checks": "Band edges and direct/indirect gaps of an analytic two-band model; on ASE's real VASP test file the gap equals pymatgen's independent get_band_gap. ORCA and Gaussian occupied-orbital counts equal the electron counts the programs print; QE k-points, weights and E_F as printed; VASP line-mode and spin-polarised gaps equal pymatgen's. Real files: SIESTA .EIG edges equal the .bands VBM and E_F.", "not_covered": "Molecular gaps are orbital gaps of the method in the file; no comparison with experiment. QE metals and SIESTA files with .KP weights not tested. Real-data tests run only with COMPMATTOOLS_VALIDATION_DATA pointing at the PI's validation runs (QE 7.4.1 and VASP 6.4.3 on setonix, SIESTA 5.4.2 on gadi, 2026-12-02); the data are not in the repository."},
@@ -1396,12 +1397,16 @@
       "status_detail": "Validated on Hueckel benzene and a model defect.",
       "known_issues": [
         "Levels within 0.01 eV are grouped as degenerate.",
-        "Periodic codes: grey regions mark energies beyond the levels drawn, not computed band edges."
+        "Periodic codes: grey regions mark energies beyond the levels drawn, not computed band edges.",
+        "Levels more than |--emin| (default 30 eV) below the reference are not shown."
       ],
       "version_constraints": {},
       "import_safe": true,
       "json_output": true,
-      "changes": ["--reference bulk-VBM: levels relative to the bulk-like VBM of a spin-polarised defect supercell (the role of the legacy plot_defect_levels.py, now for VASP, QE and SIESTA). The criterion pairs bands by index across spins, so it suits non-magnetic hosts."],
+      "changes": [
+        "--reference bulk-VBM: levels relative to the bulk-like VBM of a spin-polarised defect supercell (the role of the legacy plot_defect_levels.py, now for VASP, QE and SIESTA). The criterion pairs bands by index across spins, so it suits non-magnetic hosts.",
+        "2026-12-13 (adapter registry): --emin (default -30 eV below the reference) leaves out core states, so all-electron codes (FHI-aims; ORCA/Gaussian cores) do not take the place of valence levels; the cut is stated in the caveats. Reads every code with an eigenvalue adapter (compmattools formats), including FHI-aims, GPAW and the cclib codes."
+      ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_energy_levels_huckel_benzene_degeneracies", "tests/test_analyses.py::test_energy_levels_bulk_vbm_reference_on_a_model_defect"], "checks": "Hueckel benzene: groups at -|b|, 0, 2|b|, 3|b| from the HOMO with degeneracies 1, 2, 2, 1 and gap 2|b|; model spin-polarised defect: --reference bulk-VBM returns the host VBM and the in-gap e and a1 groups.", "not_covered": "Synthetic eigenvalues only (VASP EIGENVAL layout); real-file reading is tested in test_fixtures."},
       "former_paths": ["multicode/energy_levels.py"],
@@ -1433,7 +1438,10 @@
       "version_constraints": {},
       "import_safe": true,
       "json_output": true,
-      "changes": ["2026-12-02 (real outputs of QE, SIESTA and VASP): bug fixes. (1) VASP 6 writes the <dynmat> eigenvalues in THz^2, VASP 5 in eV/(A^2 amu): frequencies from VASP 6 files were 15.63 times too high (c-BN TO mode 16284 instead of 1041.6 cm^-1). The unit now follows the VASP version in vasprun.xml and is checked against an OUTCAR next to it; the IR intensities were not affected. (2) Acoustic modes at Gamma (|f| <= --zero-tol, default 5 cm^-1) were listed as imaginary; they are now zero modes. (3) The y-axis label gave the strongest single mode as the value of 1, but the curve is normalised to its own maximum, which differs when modes are degenerate or overlap; the axis now says 'normalised to the strongest band' and the title gives that band's intensity. Degenerate modes are one band (summed, 'f (xN)')."],
+      "changes": [
+        "2026-12-02 (real outputs of QE, SIESTA and VASP): bug fixes. (1) VASP 6 writes the <dynmat> eigenvalues in THz^2, VASP 5 in eV/(A^2 amu): frequencies from VASP 6 files were 15.63 times too high (c-BN TO mode 16284 instead of 1041.6 cm^-1). The unit now follows the VASP version in vasprun.xml and is checked against an OUTCAR next to it; the IR intensities were not affected. (2) Acoustic modes at Gamma (|f| <= --zero-tol, default 5 cm^-1) were listed as imaginary; they are now zero modes. (3) The y-axis label gave the strongest single mode as the value of 1, but the curve is normalised to its own maximum, which differs when modes are degenerate or overlap; the axis now says 'normalised to the strongest band' and the title gives that band's intensity. Degenerate modes are one band (summed, 'f (xN)').",
+        "2026-12-13 (adapter registry): reads the molecular codes handled by cclib (NWChem, Psi4, Q-Chem, Turbomole, ...), status 'delegated': the cclib mapping equals the own readers on Gaussian 16 and ORCA 5.0 files."
+      ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_vibrational_spectrum_modes_match_the_file", "tests/test_benchmarks.py::test_lorentzian_spectrum_area", "tests/test_realdata.py::test_qe_dynmat_ir_intensity_equals_born_charge_formula", "tests/test_realdata.py::test_vasp6_dfpt_frequencies_and_ir_of_cubic_bn", "tests/test_realdata.py::test_cubic_bn_vasp_and_qe_agree"], "checks": "Real Gaussian 16 divinylbenzene output: 3N-6 = 54 real modes, frequencies and IR intensities equal to the file's 'Frequencies --' and 'IR Inten' lines; Lorentzian broadening conserves the area. Real files: c-BN at Gamma: QE dynmat.x and VASP 6.4.3 IR intensities equal (Z*)^2/mu from the printed Born charges and masses; VASP frequencies equal the OUTCAR to 1e-5; VASP and QE agree on the TO frequency (0.8 %), eps_inf (1.9 %) and Z* (0.3 %).", "not_covered": "QE dynmat and VASP Born-charge IR are not checked on real files here. Real-data tests run only with COMPMATTOOLS_VALIDATION_DATA pointing at the PI's validation runs (QE 7.4.1 and VASP 6.4.3 on setonix, SIESTA 5.4.2 on gadi, 2026-12-02); the data are not in the repository."},
       "former_paths": ["multicode/vibrational_spectrum.py"],

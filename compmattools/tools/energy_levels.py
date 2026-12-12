@@ -30,6 +30,9 @@ def main(argv=None):
                    help="HOMO (highest occupied, default), E_F, bulk-VBM (defect supercells, spin-polarised: highest "
                         "band occupied in both spins with exchange splitting < --exch-tol) or a number in eV")
     p.add_argument("--exch-tol", type=float, default=0.02, help="eV, for --reference bulk-VBM (default 0.02)")
+    p.add_argument("--emin", type=float, default=-30.0,
+                   help="leave out levels more than this far below the reference, eV (default -30: core states of "
+                        "all-electron codes); a very large negative value shows everything")
     p.add_argument("--out", default="levels")
     style.add_arguments(p)
     add_json_argument(p)
@@ -52,10 +55,11 @@ def main(argv=None):
                + ("" if ev.molecular else " (check that it is Gamma for a defect supercell)") + ".",
                "Thick bars occupied, thin light bars empty (occupations from the file, or E <= E_F when absent); "
                "levels within 0.01 eV are drawn side by side as one degenerate set (xN).",
-               "Kohn-Sham eigenvalues are not excitation energies; level positions depend on the functional."] + ev.notes
+               "Kohn-Sham eigenvalues are not excitation energies; level positions depend on the functional.",
+               f"Levels more than {abs(a.emin):g} eV below the reference are not shown (core states)."] + ev.notes
     if ref_note:
         caveats.append("Energy reference: " + ref_note + ".")
-    info = plotting.level_table(ev, a.below, a.above, a.kpoint, ref)
+    info = plotting.level_table(ev, a.below, a.above, a.kpoint, ref, emin=a.emin)
     outputs = []
     if not a.no_plot:
         import matplotlib
@@ -66,7 +70,7 @@ def main(argv=None):
         for name, stem in style.variants(a.style, a.out):
             with style.use(name):
                 fig, ax = style.figure(3.0 if ev.nspin == 2 else 2.2, height=3.3)
-                info = plotting.levels(ax, ev, a.below, a.above, a.kpoint, ref)
+                info = plotting.levels(ax, ev, a.below, a.above, a.kpoint, ref, emin=a.emin)
                 if ref_note:
                     ax.set_ylabel(style.energy_label("VBM") + " (bulk-like)")
                 ax.set_title(f"{Path(a.output).name}", loc="left", fontsize="x-small", color=style.MUTED, pad=14 if ev.nspin == 2 else 4)

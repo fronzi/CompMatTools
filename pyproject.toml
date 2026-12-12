@@ -10,25 +10,30 @@ readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Marco Fronzi" }]
 requires-python = ">=3.9"
-# The common set used by most scripts (see README). Not pinned: per-script upper bounds
-# that a script needs as written are recorded in catalog.json ("version_constraints").
+# A light core (see README). Not pinned: per-script upper bounds that a script needs as
+# written are recorded in catalog.json ("version_constraints").
 dependencies = [
     "numpy",
     "scipy",
     "pandas",
     "matplotlib",
-    "pymatgen",
     "ase",
     "pyyaml",
 ]
 
 [project.optional-dependencies]
+# The core reads QE, SIESTA, FHI-aims, GPAW, ORCA and Gaussian output with ASE and its own parsers.
+# Extras add the readers and tools that need heavier packages (each adapter names the extra it needs).
+pymatgen = ["pymatgen"]                         # VASP vasprun/CHGCAR readers, structure and symmetry tools
+molecular = ["cclib"]                           # NWChem, Psi4, Q-Chem, Turbomole, Molpro, GAMESS, ... via cclib
+defects = ["pymatgen", "pymatgen-analysis-defects", "doped"]
 ml = ["scikit-learn", "matminer", "mp-api", "seaborn", "umap-learn", "adjustText"]
-defects = ["doped", "pymatgen-analysis-defects"]
+all = ["compmattools[pymatgen,molecular,defects,ml]"]
 test = ["pytest>=7"]
 
 [project.scripts]
 compmattools = "compmattools.cli:main"
+cmt = "compmattools.cli:main"
 
 [project.urls]
 Repository = "https://github.com/fronzi/CompMatTools"

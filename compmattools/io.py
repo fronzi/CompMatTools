@@ -10,8 +10,8 @@ Every reader returns the same objects, so that one tool works for every code:
 Established parsers are wrapped where they exist: pymatgen for VASP, ASE for QE
 (pw.x output) and SIESTA (.EIG). Gaussian and ORCA orbital energies, SIESTA .bands
 (BandLines), QE projwfc.x and SIESTA .PDOS files are parsed here, because neither
-library reads them. Which readers were checked on real files is recorded in
-READER_STATUS; tests/test_io.py runs the ones for which a real file is available.
+library reads them. The public read_* functions dispatch through compmattools.registry,
+which also records how far each reader was checked (`compmattools formats`).
 
 Energies are in eV throughout. Hartree -> eV uses CODATA 2018 (27.211386245988 eV);
 the Gaussian tool keeps 27.2114 for continuity with the original script.
@@ -31,24 +31,6 @@ RY_EV = HARTREE_EV / 2
 
 CODES = ("vasp", "qe", "siesta", "orca", "gaussian")
 
-# What has been run on real program output (updated by hand when a fixture is added).
-READER_STATUS = {
-    "vasp:vasprun": "pymatgen Vasprun; run on ASE's vasprun_dfpt.xml and pymatgen's vasprun_Si_bands / magmom_ldau (gaps equal pymatgen's)",
-    "vasp:outcar": "ASE vasp-out reader; run on ASE's OUTCAR_example_1",
-    "qe:pw": "ASE espresso-out reader; run on pymatgen's Si.pwscf.out (k-points, weights and E_F as printed)",
-    "siesta:eig": "ASE OutputReader.read_eigenvalues; run on ASE's siesta.EIG",
-    "siesta:bands": "parsed here (BandLines format); not run on a real file",
-    "orca:out": "parsed here (ORBITAL ENERGIES block); run on cclib's ORCA 6.0 dvb outputs (occupied count = NEL)",
-    "gaussian:log": "parsed here; run on cclib's Gaussian 16 dvb outputs (occupied counts = alpha/beta electrons)",
-    "qe:projwfc": "parsed here (projwfc.x *.pdos_atm#* files); not run on a real file",
-    "siesta:pdos": "parsed here (.PDOS XML); not run on a real file",
-    "vib:orca": "run on cclib's ORCA 5.0 and 6.0 dvb IR/Raman outputs",
-    "vib:gaussian": "run on cclib's Gaussian 16 dvb Raman output",
-    "vib:vasp": "run on pymatgen's vasprun.dfpt.phonon (frequencies; that run has no Born charges, so IR intensities are untested)",
-    "vib:qe_dynmat": "not run on a real file",
-}
-
-
 # ----------------------------------------------------------------------------- containers
 
 
@@ -63,6 +45,7 @@ class Eigenvalues:
     source: str = ""
     molecular: bool = False                   # True for ORCA / Gaussian
     notes: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)  # notes that can change a result (tools print them)
 
     @property
     def nspin(self):
@@ -142,8 +125,15 @@ class ProjectedDOS:
 
 
 def detect_code(path) -> str:
-    """Guess the code from the file name, then from the first lines of the file."""
-    p = Path(path)
+    """The code that wrote `path`: the registry's detectors (file name, then the first part of the file),
+    including codes added by adapters (FHI-aims, GPAW, the molecular codes read through cclib, plugins)."""
+    from . import registry
+
+    return registry.detect(path)
+
+
+def _detect_builtin(p: Path, head: str):
+    """Detector for the five original codes: file name first, then markers in the first part of the file."""
     name = p.name.lower()
     if "vasprun" in name or name in ("outcar", "eigenval", "doscar") or name.startswith(("outcar", "eigenval", "kpoints")):
         return "vasp"
@@ -151,10 +141,6 @@ def detect_code(path) -> str:
         return "siesta"
     if ".pdos_atm#" in name or ".pdos_tot" in name:
         return "qe"
-    try:
-        head = p.read_text(errors="ignore")[:200000]
-    except (OSError, IsADirectoryError):
-        head = ""
     if "Program PWSCF" in head or "PWSCF" in head[:5000]:
         return "qe"
     if "O   R   C   A" in head or "* O   R   C   A *" in head or "ORCA" in head[:3000] and "ORBITAL ENERGIES" in head:
@@ -165,22 +151,17 @@ def detect_code(path) -> str:
         return "siesta"
     if "vasp." in head[:2000] or "<modeling>" in head[:2000]:
         return "vasp"
-    raise ValueError(f"cannot tell which code wrote {path}; pass --code ({', '.join(CODES)})")
+    return None
 
 
 # ----------------------------------------------------------------------------- eigenvalues
 
 
 def read_eigenvalues(path, code: str | None = None) -> Eigenvalues:
-    """Eigenvalues from any supported output file (see module docstring)."""
-    code = code or detect_code(path)
-    reader = {"vasp": _eig_vasp, "qe": _eig_qe, "siesta": _eig_siesta,
-              "orca": _eig_orca, "gaussian": _eig_gaussian}.get(code)
-    if reader is None:
-        raise ValueError(f"unknown code {code!r}; choose from {', '.join(CODES)}")
-    ev = reader(Path(path))
-    ev.code, ev.source = code, str(path)
-    return ev
+    """Eigenvalues from any output file a registered adapter reads (compmattools.registry)."""
+    from . import registry
+
+    return registry.read("eigenvalues", path, code)
 
 
 def _eig_vasp(path: Path) -> Eigenvalues:
@@ -359,40 +340,43 @@ def _eig_gaussian(path: Path) -> Eigenvalues:
 
 
 def read_band_path(path, code: str | None = None, kpoints_file: str | None = None) -> BandPath:
-    code = code or detect_code(path)
-    path = Path(path)
-    if code == "vasp":
-        from pymatgen.io.vasp import BSVasprun
+    """Band structure along a k-path from any file a registered adapter reads (compmattools.registry)."""
+    from . import registry
 
-        vr = BSVasprun(str(path), parse_projected_eigen=False)
-        bs = vr.get_band_structure(kpoints_filename=kpoints_file or str(path.parent / "KPOINTS"), line_mode=True)
-        spins = sorted(bs.bands, key=lambda s: -s.value)
-        e = np.array([np.asarray(bs.bands[s]).T for s in spins])  # [nspin, nk, nb]
-        ticks = []
-        for i, kp in enumerate(bs.kpoints):
-            if kp.label is not None:
-                lab = kp.label.replace("\\Gamma", "Γ").replace("GAMMA", "Γ")
-                if ticks and abs(ticks[-1][0] - bs.distance[i]) < 1e-8:
-                    if ticks[-1][1] != lab:
-                        ticks[-1] = (ticks[-1][0], f"{ticks[-1][1]}|{lab}")
-                else:
-                    ticks.append((bs.distance[i], lab))
-        return BandPath(np.asarray(bs.distance), e, ticks, float(bs.efermi), "1/Angstrom (pymatgen)", "vasp", str(path))
-    if code == "qe":
-        ev = _eig_qe(path)
-        from ase.io import read
-
-        atoms = read(str(path), format="espresso-out", index=-1)
-        # ASE returns k-points in Cartesian 1/Angstrom units without 2*pi
-        k = np.asarray(atoms.calc.get_ibz_k_points(), float) @ atoms.cell.reciprocal()
-        dist = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(k, axis=0), axis=1))]) * 2 * np.pi
-        return BandPath(dist, ev.energies, [], ev.efermi, "1/Angstrom", "qe", str(path))
-    if code == "siesta":
-        return _bands_siesta(path)
-    raise ValueError(f"band structures are not available for {code}")
+    return registry.read("bands", path, code, kpoints_file=kpoints_file)
 
 
-def _bands_siesta(path: Path) -> BandPath:
+def _bands_vasp(path: Path, kpoints_file=None) -> BandPath:
+    from pymatgen.io.vasp import BSVasprun
+
+    vr = BSVasprun(str(path), parse_projected_eigen=False)
+    bs = vr.get_band_structure(kpoints_filename=kpoints_file or str(path.parent / "KPOINTS"), line_mode=True)
+    spins = sorted(bs.bands, key=lambda s: -s.value)
+    e = np.array([np.asarray(bs.bands[s]).T for s in spins])  # [nspin, nk, nb]
+    ticks = []
+    for i, kp in enumerate(bs.kpoints):
+        if kp.label is not None:
+            lab = kp.label.replace("\\Gamma", "Γ").replace("GAMMA", "Γ")
+            if ticks and abs(ticks[-1][0] - bs.distance[i]) < 1e-8:
+                if ticks[-1][1] != lab:
+                    ticks[-1] = (ticks[-1][0], f"{ticks[-1][1]}|{lab}")
+            else:
+                ticks.append((bs.distance[i], lab))
+    return BandPath(np.asarray(bs.distance), e, ticks, float(bs.efermi), "1/Angstrom (pymatgen)", "vasp", str(path))
+
+
+def _bands_qe(path: Path, kpoints_file=None) -> BandPath:
+    ev = _eig_qe(path)
+    from ase.io import read
+
+    atoms = read(str(path), format="espresso-out", index=-1)
+    # ASE returns k-points in Cartesian 1/Angstrom units without 2*pi
+    k = np.asarray(atoms.calc.get_ibz_k_points(), float) @ atoms.cell.reciprocal()
+    dist = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(k, axis=0), axis=1))]) * 2 * np.pi
+    return BandPath(dist, ev.energies, [], ev.efermi, "1/Angstrom", "qe", str(path))
+
+
+def _bands_siesta(path: Path, kpoints_file=None) -> BandPath:
     """SIESTA BandLines .bands file: E_F; k range; E range; nb nspin nk; then per k: k e(1..nb*nspin); then labels."""
     tokens = path.read_text().split("\n")
     it = iter(tokens)
@@ -422,26 +406,26 @@ def _bands_siesta(path: Path) -> BandPath:
 def read_projected_dos(path, code: str | None = None) -> ProjectedDOS:
     """VASP vasprun.xml (element-resolved), QE projwfc.x prefix (directory of *.pdos_atm#* files),
     or SIESTA .PDOS (element-resolved sums)."""
+    from . import registry
+
     path = Path(path)
     if code is None:
         code = "qe" if path.is_dir() or ".pdos" in path.name.lower() and not path.name.endswith(".PDOS") else detect_code(path)
-    if code == "vasp":
-        from pymatgen.io.vasp.outputs import Vasprun
+    return registry.read("pdos", path, code)
 
-        vr = Vasprun(str(path), parse_potcar_file=False)
-        cd = vr.complete_dos
-        spins = sorted(cd.densities, key=lambda s: -s.value)
-        total = np.array([cd.densities[s] for s in spins])
-        proj = {str(el): np.array([d.densities[s] for s in spins]) for el, d in cd.get_element_dos().items()}
-        if len(spins) == 1:  # ISPIN = 1: VASP's DOS counts both spins; the library's unit is per spin
-            total = total / 2
-            proj = {k: v / 2 for k, v in proj.items()}
-        return ProjectedDOS(np.asarray(cd.energies), total, proj, float(cd.efermi), "vasp", str(path))
-    if code == "qe":
-        return _pdos_qe(path)
-    if code == "siesta":
-        return _pdos_siesta(path)
-    raise ValueError(f"projected DOS is not available for {code}")
+
+def _pdos_vasp(path: Path) -> ProjectedDOS:
+    from pymatgen.io.vasp.outputs import Vasprun
+
+    vr = Vasprun(str(path), parse_potcar_file=False)
+    cd = vr.complete_dos
+    spins = sorted(cd.densities, key=lambda s: -s.value)
+    total = np.array([cd.densities[s] for s in spins])
+    proj = {str(el): np.array([d.densities[s] for s in spins]) for el, d in cd.get_element_dos().items()}
+    if len(spins) == 1:  # ISPIN = 1: VASP's DOS counts both spins; the library's unit is per spin
+        total = total / 2
+        proj = {k: v / 2 for k, v in proj.items()}
+    return ProjectedDOS(np.asarray(cd.energies), total, proj, float(cd.efermi), "vasp", str(path))
 
 
 def _pdos_qe(path: Path) -> ProjectedDOS:

@@ -35,7 +35,7 @@ def gap_report(path, code=None):
         "n_spin": ev.nspin, "n_kpoints": int(ev.energies.shape[1]), "n_bands": int(ev.energies.shape[2]),
         "E_F_eV": ev.efermi,
         "HOMO_or_VBM_eV": ed.get("HOMO_eV"), "LUMO_or_CBM_eV": ed.get("LUMO_eV"), "gap_eV": ed.get("gap_eV"),
-        "per_spin": ed["per_spin"], "notes": ev.notes,
+        "per_spin": ed["per_spin"], "notes": ev.notes, "warnings": ev.warnings,
     }
 
 
@@ -74,6 +74,8 @@ def main(argv=None):
                 print(f"    spin {s}: gap {fmt(x['gap_eV'])} eV" + ("" if r["molecular"] else f" (direct {fmt(x['direct_gap_eV'])} eV)"))
         elif not r["molecular"] and r["gap_eV"] is not None:
             print(f"    smallest direct gap {fmt(r['per_spin'][0]['direct_gap_eV'])} eV")
+        for w in r["warnings"]:
+            print(f"    WARNING: {w}")
     if a.csv:
         import csv
 

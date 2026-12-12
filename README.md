@@ -54,10 +54,57 @@ for molecular codes) or that no reader exists yet; each code folder's README giv
 | `structure_grid.py` | yes | yes | yes | n/a | n/a |
 | `timings.py` | yes | yes | yes | yes | yes |
 
-Readers checked on real program output: VASP (vasprun.xml, OUTCAR), QE (pw.x),
-SIESTA (.EIG), ORCA and Gaussian 16 (orbitals, frequencies, thermochemistry, timings).
-Not yet checked on real files: QE projwfc.x and dynmat.x, SIESTA .bands and .PDOS, VASP
-projected DOS and Born-charge IR (`compmattools.io.READER_STATUS`).
+## Reading any code: adapters
+
+The analyses never parse files. Adapters turn each program's output into the same objects, with
+fixed units (eV; states/eV per spin; cm^-1; Angstrom), and most of them delegate the parsing to an
+established library (ASE, pymatgen, cclib) instead of repeating it. Each adapter states how far it
+was checked: **validated** (run on a real output of that program and compared with numbers the
+program prints elsewhere, or with a closed-form relation), **delegated** (parsed by the named library,
+which tests that program; the mapping is validated on other programs it reads), **reads** (not yet
+checked on a real file).
+
+```python
+from compmattools import registry
+ev = registry.read("eigenvalues", "run.out")      # the code is detected from the file
+sp = registry.read("spectrum", "freq.log")
+print(registry.formats_table())
+```
+
+```bash
+compmattools formats            # the table below; --json adds the evidence for every entry
+compmattools detect run.out     # which code wrote it, and what can be read from it
+```
+
+<!-- formats:start -->
+| code | eigenvalues | bands | pdos | spectrum | structure | trajectory |
+|---|---|---|---|---|---|---|
+| adf | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| ase | - | - | - | - | delegated (ase) | delegated (ase) |
+| dalton | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| fhi-aims | validated (own) | - | - | - | delegated (ase) | delegated (ase) |
+| gamess | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| gamess-uk | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| gaussian | validated (own) | - | - | validated (own) | validated (ase) | - |
+| gpaw | validated (ase) | - | - | - | delegated (ase) | - |
+| jaguar | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| molcas | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| molpro | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| mopac | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| nwchem | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| orca | validated (own) | - | - | validated (own) | validated (ase) | reads (ase) |
+| psi4 | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| qchem | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| qe | validated (ase) | validated (ase) | validated (own) | validated (own) | validated (ase) | reads (ase) |
+| siesta | validated (ase) | validated (own) | validated (own) | - | validated (ase) | validated (ase) |
+| turbomole | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| vasp | validated (pymatgen/ase) | validated (pymatgen) | validated (pymatgen) | validated (own) | validated (ase) | validated (ase) |
+<!-- formats:end -->
+
+Other packages add codes through the entry-point group `compmattools.adapters` (a module that
+registers adapters when imported). Findings that shaped the table: cclib 1.8.1 does not read ORCA 6
+outputs, so ORCA keeps its own reader; ASE does not return FHI-aims eigenvalues, so they are parsed
+here; FHI-aims prints the eigenvalues of the first k-point only unless `output k_eigenvalue` is set.
 
 The old paths (`VASPtools/`, `ORCA/`, `gaussian16/`, `HPCbenchmarking/`, `scripts/`,
 `multicode/`) are gone; every catalogue entry lists its `former_paths`, and
@@ -121,10 +168,12 @@ have not yet been checked on real program output (see each entry).
 pip install "git+https://github.com/fronzi/CompMatTools.git"
 ```
 
-Extras: `[ml]` (scikit-learn, matminer, mp-api, seaborn, umap-learn,
-adjustText), `[defects]` (doped), `[test]` (pytest). Some tools also need
-external programs (VASPKIT, `orca_plot`, VESTA, Phonopy output); see the
-catalogue.
+The core needs numpy, scipy, pandas, matplotlib, ASE and PyYAML, and reads QE, SIESTA, FHI-aims, GPAW,
+ORCA and Gaussian output. Extras: `[pymatgen]` (VASP vasprun.xml and CHGCAR, structure and symmetry
+tools), `[molecular]` (cclib: NWChem, Psi4, Q-Chem, Turbomole, Molpro, GAMESS, ...), `[defects]`
+(pymatgen-analysis-defects, doped), `[ml]` (scikit-learn, matminer, mp-api, seaborn, umap-learn,
+adjustText), `[all]`, `[test]` (pytest). A reader that needs an extra says which one. Some tools also
+need external programs (VASPKIT, `orca_plot`, VESTA, Phonopy output); see the catalogue.
 
 The install ships the scripts with the catalogue and adds a command to find
 and run them:

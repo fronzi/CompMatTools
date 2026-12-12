@@ -26,29 +26,12 @@ from pathlib import Path
 import numpy as np
 
 from .. import io, style
+from ..structures import read_frames  # noqa: F401  (kept importable from here)
 from .. import transport as tr
 from ..provenance import add_json_argument, write_provenance, write_summary
 
 TOOL_ID = "vacf_from_md"
 CODES = ("vasp", "qe", "siesta", "orca")
-
-
-def read_frames(path, cell_from=None, fmt=None):
-    from ase.io import read
-
-    from ..structures import guess_format, read_structure
-
-    p = Path(path)
-    fmt = fmt or (guess_format(p) if not p.name.lower().endswith(".ani") else "xyz")
-    if fmt == "vasp-xml":
-        fmt = "vasp-xml"
-    frames = read(str(p), index=":", format=fmt)
-    if cell_from:
-        ref = read_structure(cell_from)
-        for f in frames:
-            f.set_cell(ref.cell)
-            f.set_pbc(ref.pbc)
-    return frames
 
 
 def unwrapped_positions(frames):

@@ -37,16 +37,10 @@ class Spectrum:
 
 
 def read_spectrum(path, code: Optional[str] = None) -> Spectrum:
-    from .io import detect_code
+    """Vibrational spectrum from any file a registered adapter reads (compmattools.registry)."""
+    from . import registry
 
-    path = Path(path)
-    code = code or detect_code(path)
-    reader = {"orca": _orca, "gaussian": _gaussian, "qe": _qe_dynmat, "vasp": _vasp}.get(code)
-    if reader is None:
-        raise ValueError(f"vibrational spectra are not available for {code}")
-    sp = reader(path)
-    sp.code, sp.source = code, str(path)
-    return sp
+    return registry.read("spectrum", path, code)
 
 
 def _orca(path: Path) -> Spectrum:

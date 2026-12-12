@@ -28,6 +28,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("id")
     run.add_argument("args", nargs=argparse.REMAINDER, help="arguments for the tool, e.g. -- --help")
     sub.add_parser("markdown", help="print TOOLS.md generated from catalog.json")
+    fm = sub.add_parser("formats", help="which codes and data the readers support, and how well (registry)")
+    fm.add_argument("--json", action="store_true", help="every adapter with its status, parser and evidence")
+    dt = sub.add_parser("detect", help="which code wrote a file, and which data can be read from it")
+    dt.add_argument("file")
     a = p.parse_args(argv)
 
     try:
@@ -51,6 +55,23 @@ def main(argv: list[str] | None = None) -> int:
             return subprocess.call(run_command(a.id, args))
         elif a.cmd == "markdown":
             sys.stdout.write(render_markdown())
+        elif a.cmd == "formats":
+            from . import registry
+
+            if a.json:
+                print(json.dumps([{"kind": x.kind, "code": x.code, "status": x.status, "parser": x.parser,
+                                   "requires": list(x.requires), "extra": x.extra, "evidence": x.evidence}
+                                  for x in registry.adapters()], indent=2, ensure_ascii=False))
+            else:
+                print(registry.formats_table(markdown=False))
+                print("\nvalidated: checked on a real output of the program; delegated: parsed by the named library, "
+                      "which tests that program; reads: not yet checked on a real file.")
+        elif a.cmd == "detect":
+            from . import registry
+
+            code = registry.detect(a.file)
+            kinds = [x.kind for x in registry.adapters() if x.code == code]
+            print(f"{code}: {', '.join(kinds)}")
     except KeyError as e:
         print(e.args[0], file=sys.stderr)
         return 2

@@ -215,10 +215,12 @@ def spread_labels(y, min_sep, iterations=200):
     return out
 
 
-def level_table(ev, n_below=4, n_above=4, kpoint=0, reference="HOMO", deg_tol=0.01):
+def level_table(ev, n_below=4, n_above=4, kpoint=0, reference="HOMO", deg_tol=0.01, emin=None):
     """Levels near the gap at one k-point, grouped into (near-)degenerate sets.
 
-    n_below / n_above count groups (a degenerate pair is one group). Returns the reference and
+    n_below / n_above count groups (a degenerate pair is one group); groups below emin (eV relative to the
+    reference; None = no limit) are left out, so core states of all-electron codes do not take the
+    place of valence levels. Returns the reference and
     'levels': [{spin, band_index_1based, E_minus_ref_eV, occupied, group}] and 'groups':
     [{spin, E_minus_ref_eV (mean), degeneracy, occupied (number of occupied members), bands}].
     """
@@ -237,6 +239,8 @@ def level_table(ev, n_below=4, n_above=4, kpoint=0, reference="HOMO", deg_tol=0.
                 clusters[-1].append(b)
             else:
                 clusters.append([b])
+        if emin is not None:
+            clusters = [c for c in clusters if np.mean(e[c]) >= emin]
         occ_cl = [c for c in clusters if o[c[0]]]
         emp_cl = [c for c in clusters if not o[c[0]]]
         for c in occ_cl[-n_below:] + emp_cl[:n_above]:
@@ -247,16 +251,16 @@ def level_table(ev, n_below=4, n_above=4, kpoint=0, reference="HOMO", deg_tol=0.
                 rows.append({"spin": s, "band_index_1based": int(b) + 1, "E_minus_ref_eV": float(e[b]),
                              "occupied": bool(o[b]), "group": gi})
     return {"reference": reference if isinstance(reference, str) else "user", "reference_eV": float(e0),
-            "kpoint_index": kpoint, "degeneracy_tolerance_eV": deg_tol, "levels": rows, "groups": groups}
+            "kpoint_index": kpoint, "degeneracy_tolerance_eV": deg_tol, "emin_eV": emin, "levels": rows, "groups": groups}
 
 
-def levels(ax, ev, n_below=4, n_above=4, kpoint=0, reference="HOMO", annotate=True, deg_tol=0.01):
+def levels(ax, ev, n_below=4, n_above=4, kpoint=0, reference="HOMO", annotate=True, deg_tol=0.01, emin=None):
     """Kohn-Sham level diagram at one k-point: one column per spin; solid bars occupied, dashed
     empty; degenerate levels drawn side by side. Periodic codes: grey regions are the continua
     beyond the levels shown."""
     import matplotlib.patheffects as pe
 
-    info = level_table(ev, n_below, n_above, kpoint, reference, deg_tol)
+    info = level_table(ev, n_below, n_above, kpoint, reference, deg_tol, emin)
     nspin = ev.nspin
     width, gap, sub = 0.8, 0.95, 0.10
     ys = [g["E_minus_ref_eV"] for g in info["groups"]]
