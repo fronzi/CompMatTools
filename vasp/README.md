@@ -18,6 +18,9 @@ Files read: vasprun.xml(.gz), OUTCAR, EIGENVAL, CHGCAR, POSCAR/CONTCAR, XDATCAR.
 | [`vacf.py`](vacf.py) | Velocity autocorrelation from an MD trajectory |
 | [`diffusion.py`](diffusion.py) | Diffusion coefficient from the VACF (Green-Kubo) |
 | [`huang_rhys.py`](huang_rhys.py) | Huang-Rhys factors (energy, displacement and mode-resolved methods) |
+| [`lineshape.py`](lineshape.py) | Photoluminescence / absorption line shape from Huang-Rhys factors (generating function) |
+| [`defect_2d.py`](defect_2d.py) | Charged-defect correction for slabs and 2D materials (dielectric profile) |
+| [`efnv.py`](efnv.py) | Charged-defect correction, extended FNV (Kumagai-Oba) from atomic-site potentials |
 | [`freysoldt.py`](freysoldt.py) | Charge-transition level with the Freysoldt (FNV) correction |
 | [`orbitals.py`](orbitals.py) | Orbital / band wavefunctions as volumetric files (inputs for the code's post-processor) |
 | [`defect_c3v.py`](defect_c3v.py) | Substitutions and vacancies around a supercell centre (C3v-type defects) |

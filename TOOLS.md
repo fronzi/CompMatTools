@@ -31,6 +31,9 @@ One implementation per analysis (`compmattools/tools/`), one entry script per co
 | Velocity autocorrelation from an MD trajectory | `vasp/vacf.py` | `qe/vacf.py` | `siesta/vacf.py` | `orca/vacf.py` | n/a |
 | Diffusion coefficient from the VACF (Green-Kubo) | `vasp/diffusion.py` | `qe/diffusion.py` | `siesta/diffusion.py` | `orca/diffusion.py` | n/a |
 | Huang-Rhys factors (energy, displacement and mode-resolved methods) | `vasp/huang_rhys.py` | `qe/huang_rhys.py` | `siesta/huang_rhys.py` | `orca/huang_rhys.py` | `gaussian/huang_rhys.py` |
+| Photoluminescence / absorption line shape from Huang-Rhys factors (generating function) | `vasp/lineshape.py` | `qe/lineshape.py` | `siesta/lineshape.py` | `orca/lineshape.py` | `gaussian/lineshape.py` |
+| Charged-defect correction for slabs and 2D materials (dielectric profile) | `vasp/defect_2d.py` | `qe/defect_2d.py` | `siesta/defect_2d.py` | n/a | n/a |
+| Charged-defect correction, extended FNV (Kumagai-Oba) from atomic-site potentials | `vasp/efnv.py` | n/a | n/a | n/a | n/a |
 | Charge-transition level with the Freysoldt (FNV) correction | `vasp/freysoldt.py` | `qe/freysoldt.py` | `siesta/freysoldt.py` | n/a | n/a |
 | Orbital / band wavefunctions as volumetric files (inputs for the code's post-processor) | `vasp/orbitals.py` | `qe/orbitals.py` | `siesta/orbitals.py` | `orca/orbitals.py` | `gaussian/orbitals.py` |
 | Substitutions and vacancies around a supercell centre (C3v-type defects) | `vasp/defect_c3v.py` | `qe/defect_c3v.py` | `siesta/defect_c3v.py` | n/a | n/a |
@@ -67,10 +70,13 @@ One implementation per analysis (`compmattools/tools/`), one entry script per co
 | [`generate_structure_grid`](#generate-structure-grid) | `compmattools/tools/structure_grid.py` | VASP, QuantumESPRESSO, SIESTA | validated | Two-atom orthorhombic cells (sites at 0 and 1/2,1/2,1/2) for every pair of the given elements and every combination of a, b, c; groups equivalent structures with StructureMatcher and prints their space groups; writes each structure (or one per group with --unique) as a POSCAR. |
 | [`mp_structures_ml`](#mp-structures-ml) | `ml/GenerateStructuresMLAnalysis.py` | MaterialsProject | ok | Fetch every Materials Project entry in a chemical system (default Si-Li-C-O) and write each structure as poscar_<i>.vasp; optionally a table of Materials Project id, formula, space group, lattice constants and crystal system. |
 | [`huang_rhys`](#huang-rhys) | `compmattools/tools/huang_rhys.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | validated | Huang-Rhys factor S and effective phonon energy for an optical transition: energy method (four single-point energies), displacement method (Delta Q between relaxed ground and excited states) and mode-resolved method (projection on phonon eigenvectors). |
+| [`pl_lineshape`](#pl-lineshape) | `compmattools/tools/pl_lineshape.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | validated | Photoluminescence (or absorption) line shape of a defect from partial Huang-Rhys factors with the generating function: phonon sideband, zero-phonon line, Debye-Waller factor, relaxation energy, temperature dependence; or from one effective mode. |
 | [`umap_projection`](#umap-projection) | `ml/UMAP.py` | - | ok | Standardise the first N feature columns of a CSV dataset and plot a 2D UMAP embedding coloured by a discrete class column. |
 | [`variables_correlations`](#variables-correlations) | `ml/VariablesCorrelations.py` | MaterialsProject | ok | For a materials dataset: histogram of bulk modulus, bulk modulus against element 'fractions', random-forest feature importance of those fractions with its test-set MSE and R2, and bulk modulus by space group. |
 | [`extract_defect_wfc`](#extract-defect-wfc) | `legacy/vasp/extract_defect_wfc.py` | VASP, VASPKIT | ok | Identify in-gap defect bands for both spin channels from EIGENVAL (between the bulk-like VBM and CBM, found from occupations and exchange splitting) and drive VASPKIT task 511 to export their real-space pseudo-wavefunctions. |
 | [`freysoldt_nv`](#freysoldt-nv) | `compmattools/tools/freysoldt.py` | VASP, QuantumESPRESSO, SIESTA | validated | Charge-transition level eps(0/q) of a point defect with the Freysoldt (FNV) finite-size correction, for VASP, QE and SIESTA: pymatgen-analysis-defects on LOCPOT or cube potentials (any code), or doped on VASP directories (the original NV workflow). |
+| [`efnv`](#efnv) | `compmattools/tools/efnv.py` | VASP | validated | Extended FNV (Kumagai-Oba) finite-size correction of a charged point defect with an anisotropic dielectric tensor, from atomic-site potentials; optional transition level; implemented here (no pydefect/vise needed). |
+| [`charged_defect_2d`](#charged-defect-2d) | `compmattools/tools/charged_defect_2d.py` | VASP, QuantumESPRESSO, SIESTA | validated | Finite-size correction of a charged defect in a slab or 2D material: Gaussian model charge in an anisotropic dielectric profile, periodic energy in Fourier space and isolated energy computed directly (not extrapolated), alignment with the in-plane averaged DFT potential. |
 | [`bilayer_info`](#bilayer-info) | `compmattools/tools/bilayer_info.py` | VASP, QuantumESPRESSO, SIESTA | validated | From a relaxed bilayer CONTCAR: vacuum thickness, double-layer thickness, and interlayer distance from k-means (k = 2) clustering of the z coordinates. |
 | [`level_scheme_template`](#level-scheme-template) | `templates/level_scheme_template.py` | VASP | ok | Vector-PDF Kohn-Sham level-scheme template: VB/CB continua as gradients, one column per spin channel, level bars with occupation arrows, optional excitation arrow and dimension bracket, panels in a grid. |
 | [`phonopy_thermal_compare`](#phonopy-thermal-compare) | `compmattools/tools/thermal_properties.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | validated | Compare Phonopy thermal properties (free energy, entropy, heat capacity, energy versus temperature) of several phases in one 2x2 figure; optionally report the values at chosen temperatures. |
@@ -581,6 +587,27 @@ Huang-Rhys factor S and effective phonon energy for an optical transition: energ
   - Figures (--plot) saved in the shared style as <out>_cc and <out>_spectral (.pdf/.png, caveats); the original only showed them. Configuration-coordinate diagram: the emission arrow now goes from the excited-state minimum down by E_em onto the ground-state surface (it ended at the height E_em, which is not an energy on that diagram); ZPL, E_abs, E_em and the relaxation energy are labelled without overlapping the curves. Spectral function: partial S_k sticks on their own axis (they are dimensionless; the density is in 1/eV).
   - Subcommands siesta, orca and gaussian: geometries and energies through compmattools.structures, normal modes from ORCA or Gaussian frequency outputs for the mode-resolved S_k.
 
+## pl_lineshape
+
+`compmattools/tools/pl_lineshape.py` · python · defects · status: **validated**
+
+Photoluminescence (or absorption) line shape of a defect from partial Huang-Rhys factors with the generating function: phonon sideband, zero-phonon line, Debye-Waller factor, relaxation energy, temperature dependence; or from one effective mode.
+
+- **Run:** `python vasp/lineshape.py --hr-json hr.json   # same script in every code folder; input from huang_rhys --json`
+- **Inputs:** The JSON summary of huang_rhys (S_modes, hbar_omega_modes_eV, ZPL_eV) from any code, or --S, --hw, --zpl for one effective mode.
+- **Outputs:** <out>.pdf/.png (spectrum and spectral function S(hw)), caveats, provenance; with --json, Debye-Waller factor, S, S(T), relaxation energy, ZPL, sideband peak and mean energies.
+- **Python packages:** numpy, scipy, matplotlib
+- **External programs:** -
+- **Status detail:** Validated on closed forms (one-mode replicas at T = 0 and T > 0, moments, two-mode convolution).
+- **Per code:** `vasp/lineshape.py`, `qe/lineshape.py`, `siesta/lineshape.py`, `orca/lineshape.py`, `gaussian/lineshape.py`
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** One mode at T = 0: replica weights equal exp(-S) S^n/n! within 1e-3; at 300 K they equal exp(-S(2nb+1)) ((nb+1)/nb)^(n/2) I_n(2S sqrt(nb(nb+1))); first moment E_ZPL - sum S_k hw_k within 1e-4 eV; Debye-Waller factor exp(-sum S_k(2n_k+1)); two modes give the convolution of the one-mode spectra; absorption mirrors emission; the tool reads a huang_rhys summary. Not covered: No measured spectrum and no real defect calculation here (the chain needs Delta-SCF and phonon runs). Tests: `tests/test_lineshape.py`
+- **Known issues:**
+  - Equal phonon frequencies in ground and excited state (no Duschinsky rotation or frequency change).
+  - The mode broadening sigma and the line width gamma are parameters of the plot, not computed.
+- **Changed from the original script:**
+  - New in 2026-12-13 (stage C): completes the Delta-SCF/ZPL chain after huang_rhys.
+
 ## umap_projection
 
 `ml/UMAP.py` · python · machine-learning · status: **ok**
@@ -674,6 +701,51 @@ Charge-transition level eps(0/q) of a point defect with the Freysoldt (FNV) fini
   - Figure saved as PDF and PNG (was PNG only).
   - The doped correction plot is drawn under the shared style and saved with caveats (--style editorial|modern).
   - Any-code engine through pymatgen-analysis-defects (installed in the test venv with the PI's approval, 2026-12-01): potentials from VASP LOCPOT or cube files (QE pp.x, SIESTA) with a stated unit and sign, energies from any periodic code, bulk VBM from its eigenvalues, general charge q; alignment figure with the three axes.
+
+## efnv
+
+`compmattools/tools/efnv.py` · python · defects · status: **validated**
+
+Extended FNV (Kumagai-Oba) finite-size correction of a charged point defect with an anisotropic dielectric tensor, from atomic-site potentials; optional transition level; implemented here (no pydefect/vise needed).
+
+- **Run:** `python vasp/efnv.py --bulk bulk/OUTCAR --defect qm1/OUTCAR --charge -1 --dielectric 14.0`
+- **Inputs:** Bulk and charged-defect VASP OUTCARs (site potentials) with their POSCAR/CONTCAR, charge, dielectric constant or tensor; optional neutral OUTCAR and bulk vasprun.xml for eps(0/q).
+- **Outputs:** <out>.pdf/.png (site potentials vs distance, model, difference, excluded region), caveats, provenance; with --json, E_lat, alignment, E_corr, sites used, defect position, levels.
+- **Python packages:** numpy, scipy, matplotlib, ase
+- **External programs:** -
+- **Status detail:** Validated on closed forms (anisotropic Ewald identity) and on a real VASP B_Si supercell series.
+- **Per code:** `vasp/efnv.py`
+- **Not available for:** qe: pw.x does not print atomic-site potentials; use freysoldt.py (planar averages of pp.x cubes); siesta: SIESTA does not print atomic-site potentials; use freysoldt.py (planar averages of cubes); orca: molecular code: no periodic images, so no finite-size correction; gaussian: molecular code: no periodic images, so no finite-size correction
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Point-charge lattice energy equals pymatgen's Ewald / eps (isotropic, 1e-9) and the transformed-lattice identity for an anisotropic tensor with off-diagonal terms in a non-orthogonal cell (1e-9); potential periodic and its r -> 0 limit gives 2 E_PC/q. Real VASP 6.4.3 B_Si^- (64, 216 atoms): lattice energy equals the FNV electrostatic term; corrected eps(0/-) changes by 1 meV from 64 to 216 atoms (FNV 17 meV, uncorrected 101 meV); eFNV and FNV agree within 2 meV at 216 atoms. Not covered: Relaxed defect geometries and anisotropic real materials not run here. Real-data tests need COMPMATTOOLS_VALIDATION_DATA. Tests: `tests/test_efnv.py`, `tests/test_realdata.py::test_efnv_supercell_scaling_of_boron_in_silicon`
+- **Known issues:**
+  - Site potentials from VASP only; QE and SIESTA do not print them (use freysoldt.py there).
+  - pymatgen-analysis-defects' get_efnv_correction (the installed version) appears to take the bulk and defect site potentials from swapped structures; not run here because it needs pydefect. This tool does not use it.
+- **Changed from the original script:**
+  - New in 2026-12-13 (stage C).
+
+## charged_defect_2d
+
+`compmattools/tools/charged_defect_2d.py` · python · defects · status: **validated**
+
+Finite-size correction of a charged defect in a slab or 2D material: Gaussian model charge in an anisotropic dielectric profile, periodic energy in Fourier space and isolated energy computed directly (not extrapolated), alignment with the in-plane averaged DFT potential.
+
+- **Run:** `python vasp/defect_2d.py --bulk-pot pristine/LOCPOT --charged-pot qp1/LOCPOT --charge 1 --eps-par 4.5 --eps-perp 2.0 --thickness 3.3`
+- **Inputs:** Pristine and charged-defect potentials (VASP LOCPOT or cube with unit and sign), charge, slab dielectric constants (or cell-averaged ones with the effective thickness), thickness, optional defect position and alignment window.
+- **Outputs:** <out>.pdf/.png (DFT potential difference, model, difference, slab and alignment window), caveats, provenance; with --json, E_iso, E_per, E_lat, alignment, E_corr, dielectric constants used.
+- **Python packages:** numpy, scipy, matplotlib, pymatgen (LOCPOT), ase (cube)
+- **External programs:** -
+- **Status detail:** Model energies validated on closed forms; alignment plumbing checked on a synthetic potential. Not yet run on a real 2D defect (supercell-scaling test pending a gadi job).
+- **Per code:** `vasp/defect_2d.py`, `qe/defect_2d.py`, `siesta/defect_2d.py`
+- **Not available for:** orca: molecular code: no periodic images, so no finite-size correction; gaussian: molecular code: no periodic images, so no finite-size correction
+- **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
+- **Validation (validation (nothing fitted)):** Gaussian self-energy (2e-4); periodic minus isolated equals the Ewald Madelung energy minus the second-moment width term (2e-5 eV); dielectric half-space image charge (0.5 %); slab image series (0.2 %); per-k kernels of the periodic (Fourier) and isolated (finite-difference) solvers agree (1e-4); at low contrast E_iso - E_per falls with cell size; the tool's alignment vanishes when the DFT potential equals the model. Not covered: No real 2D defect calculation yet; the dielectric profile model (step with smooth edges) is an assumption. Tests: `tests/test_defects2d.py`
+- **Known issues:**
+  - The effective slab thickness is a modelling choice; the out-of-plane constant derived from cell-averaged values is very sensitive to it.
+  - For strongly screening slabs E_iso - E_per is not monotonic up to large cells (in-plane screening length): do not extrapolate from small cells; this tool computes E_iso directly.
+  - Not yet validated on a real 2D charged defect (the C_B in hBN 3x3/4x4/6x6 scaling test needs a 48-core gadi job, not yet authorised).
+- **Changed from the original script:**
+  - New in 2026-12-13 (stage C).
 
 ## bilayer_info
 

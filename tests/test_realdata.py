@@ -393,3 +393,23 @@ def test_four_molecular_codes_agree_on_water():
         # 1e-3: GAMESS prints IR intensities in D^2/(amu A^2), converted by cclib; measured 7.5e-4 on the weak
         # 2.96 km/mol mode (0.002 km/mol), below 2e-4 on the strong ones
         assert np.allclose(ir, ref[3], rtol=1e-3), code
+
+
+def test_efnv_supercell_scaling_of_boron_in_silicon(tmp_path):
+    """eFNV (own implementation) on the B_Si^- series (VASP 6.4.3, 64 and 216 atoms): the point-charge lattice
+    energy equals the FNV electrostatic term (0.1342, 0.0895 eV), and the corrected eps(0/-) changes by less than
+    5 meV from 64 to 216 atoms (measured 1 meV; FNV 17 meV; uncorrected 101 meV)."""
+    from compmattools.tools import efnv as tool
+
+    need(*(VASP / f"fnv_si{n}" / "B_qm1" / "OUTCAR" for n in (64, 216)), VASP / "si_eps" / "OUTCAR")
+    eps = vasp_eps_inf()
+    out = {}
+    for n in (64, 216):
+        d = VASP / f"fnv_si{n}"
+        f = tmp_path / f"e{n}.json"
+        assert tool.main(["--bulk", str(d / "bulk" / "OUTCAR"), "--defect", str(d / "B_qm1" / "OUTCAR"), "--charge", "-1",
+                          "--dielectric", str(eps), "--neutral", str(d / "B_q0" / "OUTCAR"),
+                          "--vbm-from", str(d / "bulk" / "vasprun.xml"), "--no-plot", "--json", str(f)]) == 0
+        out[n] = results(f)
+    assert out[64]["E_lat_eV"] == pytest.approx(0.1342, abs=2e-4) and out[216]["E_lat_eV"] == pytest.approx(0.0895, abs=2e-4)
+    assert abs(out[216]["eps_corrected_eV"] - out[64]["eps_corrected_eV"]) < 0.005

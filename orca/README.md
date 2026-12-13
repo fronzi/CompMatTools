@@ -16,6 +16,7 @@ Files read: output (.out), MD trajectory (.xyz), orca_plot cubes.
 | [`vacf.py`](vacf.py) | Velocity autocorrelation from an MD trajectory |
 | [`diffusion.py`](diffusion.py) | Diffusion coefficient from the VACF (Green-Kubo) |
 | [`huang_rhys.py`](huang_rhys.py) | Huang-Rhys factors (energy, displacement and mode-resolved methods) |
+| [`lineshape.py`](lineshape.py) | Photoluminescence / absorption line shape from Huang-Rhys factors (generating function) |
 | [`orbitals.py`](orbitals.py) | Orbital / band wavefunctions as volumetric files (inputs for the code's post-processor) |
 | [`bond_histograms.py`](bond_histograms.py) | Bond-length and bond-angle histograms |
 | [`chem_groups.py`](chem_groups.py) | Chemical groups (OH, CH, CH2, CH3, CH4, water) |
@@ -27,6 +28,8 @@ Not available for this code, and why:
 |---|---|
 | Band structure, overlays of several runs, DOS side panel | molecular code: no k-points, so no band structure; use levels.py |
 | Elastic tensor and moduli (VASP IBRION = 6 OUTCAR, or stress-strain fit for any periodic code) | molecular code: no periodic cell |
+| Charged-defect correction for slabs and 2D materials (dielectric profile) | molecular code: no periodic images, so no finite-size correction |
+| Charged-defect correction, extended FNV (Kumagai-Oba) from atomic-site potentials | molecular code: no periodic images, so no finite-size correction |
 | Charge-transition level with the Freysoldt (FNV) correction | molecular code: no periodic images, so no finite-size correction |
 | Substitutions and vacancies around a supercell centre (C3v-type defects) | molecular code: no periodic cell |
 | Distances within each atomic layer | molecular code: no periodic cell (layers are defined in a slab) |

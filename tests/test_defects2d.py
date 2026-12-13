@@ -86,3 +86,34 @@ def test_slab_correction_decreases_with_cell_size_at_low_contrast():
             e_iso = d.isolated_energy(1, Lz / 2, s, diel)
         e_lat.append(e_iso - d.periodic_energy(cell, 1, Lz / 2, s, diel))
     assert e_lat[0] > e_lat[1] > e_lat[2] > 0
+
+
+def test_tool_alignment_vanishes_when_the_dft_potential_is_the_model(tmp_path):
+    """Cube files: pristine potential 0, 'charged' potential = the model's in-plane average spread over x and y.
+    The alignment must vanish and E_corr equal E_lat; the slab constants come back from the cell-averaged ones."""
+    pytest.importorskip("pymatgen")
+    from ase import Atoms
+    from ase.io.cube import write_cube
+
+    from compmattools.tools import charged_defect_2d as tool
+
+    a, c, t, q = 6.0, 18.0, 3.3, 1
+    cell = np.array([[a, 0, 0], [-a / 2, a * np.sqrt(3) / 2, 0], [0, 0, c]])
+    eps_par, eps_perp = d.slab_eps_from_cell(1.6, 1.15, c, t)
+    diel = d.SlabDielectric(eps_par, eps_perp, c / 2 - t / 2, c / 2 + t / 2, smooth=0.5)
+    nz = 90
+    _, vz = d.model_potential_z(cell, q, c / 2, 1.0, diel, nzgrid=nz)
+    atoms = Atoms("BN", positions=[[0, 0, c / 2], [a / 2, a / (2 * np.sqrt(3)), c / 2]], cell=cell, pbc=True)
+    for name, data in (("bulk", np.zeros((12, 12, nz))), ("chg", np.broadcast_to(vz, (12, 12, nz)).copy())):
+        with open(tmp_path / f"{name}.cube", "w") as f:
+            write_cube(f, atoms, data)
+    assert tool.main(["--bulk-pot", str(tmp_path / "bulk.cube"), "--charged-pot", str(tmp_path / "chg.cube"),
+                      "--charge", "1", "--eps-cell-par", "1.6", "--eps-cell-perp", "1.15", "--thickness", str(t),
+                      "--potential-unit", "eV", "--no-plot", "--json", str(tmp_path / "r.json")]) == 0
+    import json
+
+    r = json.loads((tmp_path / "r.json").read_text())["results"]
+    assert abs(r["alignment_C_eV"]) < 2e-4                          # cube files keep 5 significant digits
+    assert r["E_corr_eV"] == pytest.approx(r["E_lat_eV"], abs=2e-4)
+    # the cube stores the cell in Bohr to 6 decimals, so c (and the converted constants) differ in 1e-7
+    assert r["eps_par"] == pytest.approx(eps_par, rel=1e-5) and r["eps_perp"] == pytest.approx(eps_perp, rel=1e-5)

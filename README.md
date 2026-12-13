@@ -43,7 +43,10 @@ for molecular codes) or that no reader exists yet; each code folder's README giv
 | `vacf.py` | yes | yes | yes | yes | n/a |
 | `diffusion.py` | yes | yes | yes | yes | n/a |
 | `huang_rhys.py` | yes | yes | yes | yes | yes |
+| `lineshape.py` | yes | yes | yes | yes | yes |
 | `freysoldt.py` | yes | yes | yes | n/a | n/a |
+| `efnv.py` | yes | n/a | n/a | n/a | n/a |
+| `defect_2d.py` | yes | yes | yes | n/a | n/a |
 | `orbitals.py` | yes | yes | yes | yes | yes |
 | `defect_c3v.py` | yes | yes | yes | n/a | n/a |
 | `layer_distances.py` | yes | yes | yes | n/a | n/a |

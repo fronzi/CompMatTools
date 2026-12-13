@@ -221,3 +221,19 @@ def lattice_correction(cell, q, z0, sigma, dielectric, **kw):
     e_per = periodic_energy(cell, q, z0, sigma, dielectric, **{k: v for k, v in kw.items() if k == "gmax"})
     e_iso = isolated_energy(q, z0, sigma, dielectric, **{k: v for k, v in kw.items() if k in ("zpad", "dz", "nk")})
     return {"E_lat_eV": e_iso - e_per, "E_iso_eV": e_iso, "E_per_eV": e_per}
+
+
+def slab_eps_from_cell(eps_cell_par, eps_cell_perp, c, t):
+    """Slab dielectric constants from cell-averaged ones (e.g. a DFPT run on the slab with vacuum), for an
+    effective thickness t inside a cell of height c (Angstrom): parallel capacitors in-plane,
+    series capacitors out of plane:
+        eps_par  = 1 + (eps_cell_par - 1) c / t
+        eps_perp = t / (c / eps_cell_perp - (c - t)).
+    The thickness is a modelling choice; the out-of-plane value is very sensitive to it (it diverges when
+    c / eps_cell_perp approaches c - t), so test more than one t."""
+    eps_par = 1 + (eps_cell_par - 1) * c / t
+    den = c / eps_cell_perp - (c - t)
+    if den <= 0:
+        raise ValueError(f"no positive eps_perp for t = {t} A: c/eps_cell_perp - (c - t) = {den:.3g} <= 0; "
+                         "use a larger thickness")
+    return eps_par, t / den
