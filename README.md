@@ -219,9 +219,9 @@ environment variable `MP_API_KEY` only. Never put a key in a file or on the
 command line. `tests/test_secrets.py` fails on key-like strings, and
 `.pre-commit-config.yaml` offers an optional gitleaks hook.
 
-## Use with Kohn Ensemble
+## Use with Densemble
 
-Kohn Ensemble agents should check this library before they write a new
+Densemble agents should check this library before they write a new
 script. They read `catalog.json` (or run `compmattools list --json`), pick a
 tool whose status is `ok`, and use its `usage` line. A tool marked
 `hardcoded_paths` needs the listed edits first. A `broken` tool is not used.
@@ -229,7 +229,7 @@ Its known issues and version constraints are read before any result is
 trusted.
 
 A proposed skill for this is in
-[`integrations/kohn-ensemble-skill/SKILL.md`](integrations/kohn-ensemble-skill/SKILL.md).
+[`integrations/densemble-skill/SKILL.md`](integrations/densemble-skill/SKILL.md).
 
 ## Tests
 

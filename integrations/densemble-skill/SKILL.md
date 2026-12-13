@@ -11,7 +11,7 @@ script: purpose, codes, inputs, outputs, dependencies, a `usage` line, a
 `status`, the lines to edit before use, known issues and version constraints.
 
 > Proposal. This file lives in the CompMatTools repository until it is
-> integrated into Kohn Ensemble.
+> integrated into Densemble.
 
 ## When to use
 
