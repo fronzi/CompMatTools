@@ -22,6 +22,7 @@ QE = ROOT / "setonix_20261202" / "qe"
 VASP = ROOT / "setonix_20261202" / "vasp"
 GADI = ROOT / "gadi_vasp_C_atom_PBE"
 SIESTA = ROOT / "gadi_20261202" / "siesta"
+QC = ROOT / "gadi_20261213" / "qc"
 
 
 def need(*paths):
@@ -361,3 +362,34 @@ def test_freysoldt_supercell_scaling_of_boron_in_silicon(tmp_path):
     assert cor[64] == pytest.approx(unc[64] + r[64]["E_corr_FNV_eV"], abs=1e-9)
     d_unc, d_cor = abs(unc[216] - unc[64]), abs(cor[216] - cor[64])
     assert d_cor < d_unc / 3 and d_cor < 0.05
+
+
+# ----------------------------------------------------------------------------- molecular codes, one molecule
+
+
+QC_FILES = {"gaussian": "h2o_g16.log", "psi4": "h2o_psi4.out", "nwchem": "h2o_nwchem.out", "gamess": "h2o_gamess.log"}
+
+
+def test_four_molecular_codes_agree_on_water():
+    """The same water HF/6-31G optimisation + frequencies (gadi, 2026-12-13) in Gaussian 16 and Psi4 1.9.1 (own
+    readers) and NWChem 7.0.0 and GAMESS 2024-R2 (cclib): HOMO and LUMO within 3 meV (GAMESS prints 4 decimals
+    in Eh), the three real frequencies within 0.05 cm^-1, IR intensities within 1e-3 relative. Each code is
+    detected from its file. Same method and basis: any difference above print precision is a reader error."""
+    pytest.importorskip("cclib")
+    from compmattools import registry
+
+    need(*(QC / f for f in QC_FILES.values()))
+    res = {}
+    for code, f in QC_FILES.items():
+        assert registry.detect(QC / f) == code
+        ev, sp = registry.read("eigenvalues", QC / f), registry.read("spectrum", QC / f)
+        real = sp.freqs_cm1 > 5
+        res[code] = (ev.edges()["HOMO_eV"], ev.edges()["LUMO_eV"], np.sort(sp.freqs_cm1[real]),
+                     sp.ir[real][np.argsort(sp.freqs_cm1[real])])
+    ref = res["gaussian"]
+    for code, (homo, lumo, f, ir) in res.items():
+        assert homo == pytest.approx(ref[0], abs=3e-3) and lumo == pytest.approx(ref[1], abs=3e-3), code
+        assert len(f) == 3 and np.allclose(f, ref[2], atol=0.05), code
+        # 1e-3: GAMESS prints IR intensities in D^2/(amu A^2), converted by cclib; measured 7.5e-4 on the weak
+        # 2.96 km/mol mode (0.002 km/mol), below 2e-4 on the strong ones
+        assert np.allclose(ir, ref[3], rtol=1e-3), code

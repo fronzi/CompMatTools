@@ -83,7 +83,7 @@ compmattools detect run.out     # which code wrote it, and what can be read from
 | ase | - | - | - | - | delegated (ase) | delegated (ase) |
 | dalton | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
 | fhi-aims | validated (own) | - | - | - | delegated (ase) | delegated (ase) |
-| gamess | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| gamess | validated (cclib) | - | - | validated (cclib) | delegated (cclib) | - |
 | gamess-uk | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
 | gaussian | validated (own) | - | - | validated (own) | validated (ase) | - |
 | gpaw | validated (ase) | - | - | - | delegated (ase) | - |
@@ -91,9 +91,9 @@ compmattools detect run.out     # which code wrote it, and what can be read from
 | molcas | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
 | molpro | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
 | mopac | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
-| nwchem | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| nwchem | validated (cclib) | - | - | validated (cclib) | delegated (cclib) | - |
 | orca | validated (own) | - | - | validated (own) | validated (ase) | reads (ase) |
-| psi4 | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| psi4 | validated (own) | - | - | validated (own) | - | - |
 | qchem | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
 | qe | validated (ase) | validated (ase) | validated (own) | validated (own) | validated (ase) | reads (ase) |
 | siesta | validated (ase) | validated (own) | validated (own) | - | validated (ase) | validated (ase) |
