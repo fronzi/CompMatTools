@@ -58,9 +58,9 @@ def point_charge_energy(cell, eps, q=1.0, g=None):
     from scipy.special import erfc
 
     cell_b = np.asarray(cell, float) / BOHR
-    eps = np.asarray(eps, float) * np.ones((1, 1)) if np.ndim(eps) == 0 else np.asarray(eps, float)
-    if eps.shape != (3, 3):
-        eps = np.eye(3) * float(eps)
+    eps = np.asarray(eps, float)
+    if eps.shape != (3, 3):  # scalar (or 1-element) dielectric constant; float() of a 1x1 array fails in numpy >= 2.4
+        eps = np.eye(3) * float(eps.reshape(-1)[0])
     omega, g, rcut, gcut = _ewald_params(cell_b, eps, g)
     R, inv, G, geg = _lattice_sums(cell_b, eps, g, rcut, gcut)
     sdet = np.sqrt(np.linalg.det(eps))
