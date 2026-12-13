@@ -111,7 +111,8 @@ def main(argv=None):
     p.add_argument("-o", "--output", default="POSCAR_C3v", help="output file (default POSCAR_C3v)")
     p.add_argument("--format", dest="in_format", help="input format (ASE name); default: guessed (POSCAR, QE, SIESTA, CIF, ...)")
     p.add_argument("--out-code", choices=cst.WRITE_CODES,
-                   default=__import__("compmattools.io", fromlist=["x"]).default_code(("vasp", "qe", "siesta")) or "vasp",
+                   default=__import__("compmattools.io", fromlist=["x"]).default_code(
+                       __import__("compmattools.io", fromlist=["x"]).PERIODIC_CODES) or "vasp",
                    help="write the defect cell for this code (default vasp)")
     a = p.parse_args(argv)
 

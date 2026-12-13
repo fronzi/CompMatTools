@@ -31,7 +31,7 @@ from .. import transport as tr
 from ..provenance import add_json_argument, write_provenance, write_summary
 
 TOOL_ID = "vacf_from_md"
-CODES = ("vasp", "qe", "siesta", "orca")
+CODES = io.MD_CODES
 
 
 def unwrapped_positions(frames):

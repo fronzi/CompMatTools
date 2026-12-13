@@ -27,7 +27,7 @@ TOOL_ID = "band_structure"
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("bands", help="band-structure output (see above)")
-    p.add_argument("--code", choices=("vasp", "qe", "siesta"), default=io.default_code(("vasp", "qe", "siesta")))
+    p.add_argument("--code", choices=io.BANDS_CODES, default=io.default_code(io.BANDS_CODES))
     p.add_argument("--overlay", nargs="+", metavar="FILE",
                    help="more band files of the same path (e.g. other functionals), each aligned at its own VBM")
     p.add_argument("--overlay-labels", nargs="+", help="legend labels: first the main file, then each --overlay file")

@@ -65,8 +65,8 @@ def main(argv=None):
         pd = io.molecular_projected_dos(ev, sigma=a.sigma, emin=e0 + a.window[0] - 1, emax=e0 + a.window[1] + 1)
         proj_src, proj_ref = f"{a.output} ({pd.method})", e0
     elif a.pdos:
-        pd = io.read_projected_dos(a.pdos)
-        proj_src = a.pdos
+        pd = io.read_projected_dos(a.pdos, sigma=a.sigma)   # sigma is used only where projections are per orbital (CP2K)
+        proj_src = a.pdos + (f" ({pd.method})" if getattr(pd, "method", None) else "")
         # Projections keep their own energy axis. VASP and SIESTA write absolute energies (same zero
         # as the eigenvalues); QE projwfc.x too. If the pDOS file gives its own E_F, the shift is the
         # same reference expressed in that file's zero.

@@ -29,7 +29,11 @@ import numpy as np
 HARTREE_EV = 27.211386245988  # CODATA 2018
 RY_EV = HARTREE_EV / 2
 
-CODES = ("vasp", "qe", "siesta", "orca", "gaussian")
+CODES = ("vasp", "qe", "siesta", "orca", "gaussian", "cp2k", "fhi-aims", "abinit", "castep", "dmol3")
+PERIODIC_CODES = ("vasp", "qe", "siesta", "cp2k", "fhi-aims", "abinit", "castep", "dmol3")
+BANDS_CODES = ("vasp", "qe", "siesta", "abinit", "castep")                  # codes with a band-path reader
+STRESS_CODES = ("vasp", "qe", "siesta", "cp2k", "fhi-aims", "abinit", "castep")  # codes read_stress reads
+MD_CODES = ("vasp", "qe", "siesta", "orca", "cp2k", "fhi-aims", "castep")      # trajectories for vacf_from_md
 
 # ----------------------------------------------------------------------------- containers
 
@@ -137,6 +141,8 @@ def _detect_builtin(p: Path, head: str):
     name = p.name.lower()
     if "vasprun" in name or name in ("outcar", "eigenval", "doscar") or name.startswith(("outcar", "eigenval", "kpoints")):
         return "vasp"
+    if name.endswith(".pdos") and "Projected DOS for atomic kind" in head[:300]:
+        return "cp2k"
     if name.endswith((".eig", ".bands", ".pdos")):
         return "siesta"
     if ".pdos_atm#" in name or ".pdos_tot" in name:
@@ -403,15 +409,22 @@ def _bands_siesta(path: Path, kpoints_file=None) -> BandPath:
 # ----------------------------------------------------------------------------- projected DOS
 
 
-def read_projected_dos(path, code: str | None = None) -> ProjectedDOS:
+def read_projected_dos(path, code: str | None = None, **kw) -> ProjectedDOS:
     """VASP vasprun.xml (element-resolved), QE projwfc.x prefix (directory of *.pdos_atm#* files),
-    or SIESTA .PDOS (element-resolved sums)."""
+    SIESTA .PDOS (element-resolved sums) or CP2K .pdos files (keywords such as sigma go to the reader)."""
     from . import registry
 
     path = Path(path)
     if code is None:
-        code = "qe" if path.is_dir() or ".pdos" in path.name.lower() and not path.name.endswith(".PDOS") else detect_code(path)
-    return registry.read("pdos", path, code)
+        if path.is_file() and path.name.endswith(".pdos") and "Projected DOS for atomic kind" in path.read_text(errors="ignore")[:300]:
+            code = "cp2k"
+        elif path.is_dir() or ".pdos" in path.name.lower() and not path.name.endswith(".PDOS"):
+            code = "qe"
+        else:
+            code = detect_code(path)
+    if code != "cp2k":  # the other readers return the program's own energy grid: no broadening to choose
+        kw.pop("sigma", None)
+    return registry.read("pdos", path, code, **kw)
 
 
 def _pdos_vasp(path: Path) -> ProjectedDOS:
@@ -518,6 +531,11 @@ OUTPUT_PATTERNS = {
     "siesta": ["*.EIG"],
     "orca": ["*.out", "*.log"],
     "gaussian": ["*.log", "*.out"],
+    "cp2k": ["*.out", "*.log"],
+    "fhi-aims": ["*.out", "*.log"],
+    "abinit": ["*.abo", "*.out", "*.log"],
+    "castep": ["*.bands"],
+    "dmol3": ["*.outmol"],
 }
 
 
@@ -529,7 +547,7 @@ def find_outputs(root, code):
         for p in sorted(root.rglob(pat)):
             if p in found:
                 continue
-            if code in ("vasp", "siesta"):
+            if code in ("vasp", "siesta", "castep", "dmol3"):
                 found.append(p)
                 continue
             try:
@@ -643,6 +661,36 @@ def molecular_projected_dos(ev: Eigenvalues, sigma=0.1, emin=None, emax=None, np
 BOHR_ANG = 0.529177210903  # CODATA 2018
 
 
+_CUBE_NUM = re.compile(r"[-+]?\d*\.\d+(?:[EeDd][-+]?\d+)?")
+
+
+def read_cube(path):
+    """(data[nx, ny, nz], atoms) from a Gaussian cube file. ASE's reader first; for files whose numbers run
+    together (CP2K writes 3-digit exponents with no separator before a minus sign, e.g. '-0.49E+001-0.42E+001')
+    the volumetric data are re-read with a number pattern, with the header and atoms still from ASE."""
+    from ase.io.cube import read_cube_data
+
+    try:
+        data, atoms = read_cube_data(str(path))
+        return np.asarray(data), atoms
+    except ValueError:
+        pass
+    lines = Path(path).read_text(errors="ignore").splitlines()
+    natoms = abs(int(lines[2].split()[0]))
+    shape = [abs(int(lines[i].split()[0])) for i in (3, 4, 5)]
+    head = "\n".join(lines[:6 + natoms]) + "\n" + " 0.0" * int(np.prod(shape)) + "\n"
+    import io as _io
+
+    from ase.io.cube import read_cube
+
+    d = read_cube(_io.StringIO(head), read_data=True)
+    first = 6 + natoms + (1 if int(lines[2].split()[0]) < 0 else 0)
+    vals = np.array([float(x.replace("D", "E").replace("d", "e")) for x in _CUBE_NUM.findall("\n".join(lines[first:]))])
+    if vals.size != np.prod(shape):
+        raise ValueError(f"{path}: {vals.size} values for a {shape} grid")
+    return vals.reshape(shape), d["atoms"]
+
+
 def read_density(path):
     """Electron density on a grid from a VASP CHGCAR (rho * V_cell per point) or a Gaussian-cube file
     (QE pp.x, SIESTA, ORCA orca_plot, Gaussian cubegen; density in e/Bohr^3).
@@ -650,9 +698,7 @@ def read_density(path):
     Returns (electrons_per_voxel[nx, ny, nz], atoms, kind). Summing the array gives electrons."""
     p = Path(path)
     if p.suffix.lower() == ".cube" or p.name.lower().endswith(".cub"):
-        from ase.io.cube import read_cube_data
-
-        data, atoms = read_cube_data(str(p))
+        data, atoms = read_cube(p)
         dv_bohr3 = atoms.get_volume() / data.size / BOHR_ANG ** 3
         return np.asarray(data) * dv_bohr3, atoms, "cube"
     from pymatgen.io.ase import AseAtomsAdaptor
@@ -665,13 +711,24 @@ def read_density(path):
 
 def read_stress(path, code=None):
     """Stress tensor (Voigt xx, yy, zz, yz, xz, xy; GPa; ASE sign: tensile positive) and the cell,
-    from a VASP OUTCAR/vasprun.xml, QE pw.x output (tstress) or SIESTA <label>.out."""
+    from a VASP OUTCAR/vasprun.xml, QE pw.x output (tstress), SIESTA <label>.out, CP2K output (STRESS_TENSOR
+    printed; cell from the .inp in the same folder), ABINIT .abo (strten), CASTEP .castep or FHI-aims output."""
     from ase.units import GPa
 
     from .structures import read_structure
 
     p = Path(path)
     code = code or detect_code(p)
+    if code == "cp2k":
+        from ase import Atoms
+
+        from .adapters.cp2k import cell_from_input, stress_cp2k
+
+        return stress_cp2k(p), Atoms(cell=cell_from_input(p.parent), pbc=True)
+    if code == "abinit":
+        from .adapters.abinit import stress_abinit, structure_abinit
+
+        return stress_abinit(p), structure_abinit(p)
     if code == "siesta":
         from ase.io.siesta_output import OutputReader
 

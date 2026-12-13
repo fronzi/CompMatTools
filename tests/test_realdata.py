@@ -2,7 +2,9 @@
 
 The data are not in the repository: set COMPMATTOOLS_VALIDATION_DATA to the folder that holds
 setonix_20261202/ (QE 7.4.1 and VASP 6.4.3 runs made for these checks, inputs from make_inputs.py)
-gadi_vasp_C_atom_PBE/ (a VASP LORBIT = 11 run) and gadi_20261202/siesta/ (SIESTA 5.4.2 on gadi).
+gadi_vasp_C_atom_PBE/ (a VASP LORBIT = 11 run), gadi_20261202/siesta/ (SIESTA 5.4.2 on gadi),
+gadi_20261213/newcodes/cp2k/ (CP2K 2026.2 on gadi) and abinit_tests_9be8702/ (reference outputs of the
+ABINIT test suite, tests/tutorial/Refs at commit 9be8702, copied unchanged).
 Without it every test here skips.
 
 Each check compares the library with a number the program itself prints elsewhere, or with a
@@ -23,6 +25,8 @@ VASP = ROOT / "setonix_20261202" / "vasp"
 GADI = ROOT / "gadi_vasp_C_atom_PBE"
 SIESTA = ROOT / "gadi_20261202" / "siesta"
 QC = ROOT / "gadi_20261213" / "qc"
+CP2K = ROOT / "gadi_20261213" / "newcodes" / "cp2k"
+ABI = ROOT / "abinit_tests_9be8702"
 
 
 def need(*paths):
@@ -413,3 +417,131 @@ def test_efnv_supercell_scaling_of_boron_in_silicon(tmp_path):
         out[n] = results(f)
     assert out[64]["E_lat_eV"] == pytest.approx(0.1342, abs=2e-4) and out[216]["E_lat_eV"] == pytest.approx(0.0895, abs=2e-4)
     assert abs(out[216]["eps_corrected_eV"] - out[64]["eps_corrected_eV"]) < 0.005
+
+
+# ----------------------------------------------------------------------------- CP2K 2026.2 (gadi)
+
+
+def test_cp2k_eigenvalues_gap_equals_the_printed_band_gap():
+    """Si64, PBE, Gamma point: 128 doubly occupied MOs; HOMO-LUMO gap equals the 'MO| Band gap' CP2K prints
+    (to its print precision, 1e-6 Ha = 2.7e-5 eV)."""
+    from compmattools import registry
+
+    need(CP2K / "si64.out")
+    f = CP2K / "si64.out"
+    assert registry.detect(f) == "cp2k"
+    ev = registry.read("eigenvalues", f)
+    assert ev.occupied_mask().sum() == 128
+    printed = float(re.search(r"MO\| Band gap:\s+([\d.]+) a\.u\.", f.read_text()).group(1)) * 27.211386245988
+    assert abs(ev.edges()["gap_eV"] - printed) < 3e-5
+
+
+def test_cp2k_pdos_matches_the_mo_print_and_counts_the_electrons():
+    """The .pdos MO energies equal the output's MO print; per-MO projections sum to 1; the broadened occupied
+    DOS integrates to 128 states per spin (256 valence electrons)."""
+    from compmattools import io, registry
+    from compmattools.adapters.cp2k import read_pdos_file
+
+    need(CP2K / "si64-k1-1.pdos", CP2K / "si64.out")
+    kind, ef, d, labels = read_pdos_file(CP2K / "si64-k1-1.pdos")
+    ev = registry.read("eigenvalues", CP2K / "si64.out")
+    assert kind == "Si" and labels[0] == "Total"
+    assert np.abs(d[:, 1] - ev.energies[0, 0, :len(d)]).max() < 1e-9
+    assert np.abs(d[:, 4:].sum(axis=1) - d[:, 3]).max() < 1e-6
+    pd = io.read_projected_dos(CP2K / "si64-k1-1.pdos", sigma=0.05)
+    dE = pd.energies[1] - pd.energies[0]
+    occ = pd.energies <= pd.efermi + 0.3          # the LUMO lies 0.754 eV above E_F: 0.3 eV is 6 sigma
+    assert abs(pd.total[0][occ].sum() * dE - 128) < 1e-3
+
+
+def test_cp2k_md_positions_reproduce_the_kinetic_energy():
+    """Si64 NVT MD, 2 fs: frames align with the .ener file (potential energy to 1e-9 Ha) and the kinetic energy
+    from central differences of the positions equals the printed one on average within 1 % (the difference
+    quotient underestimates v by ~(omega dt)^2/6, about 0.6 % for the Si optical mode; per-frame scatter 4 %)."""
+    from ase.units import _amu, _e
+
+    from compmattools import registry
+    from compmattools.adapters.cp2k import kinetic_energies
+
+    need(CP2K / "si64md-pos-1.xyz", CP2K / "si64md-1.ener")
+    fr = registry.read("trajectory", CP2K / "si64md-pos-1.xyz")
+    assert np.allclose(np.diag(fr[0].cell), 10.86)
+    epos = [float(re.search(r"E =\s*([-\d.]+)", l).group(1)) for l in (CP2K / "si64md-pos-1.xyz").read_text().splitlines() if "i =" in l]
+    ener = np.loadtxt(CP2K / "si64md-1.ener")
+    assert np.abs(np.array(epos) - ener[:len(epos), 4]).max() < 1e-8
+    X = np.array([f.positions for f in fr])
+    v = (X[2:] - X[:-2]) / 4.0                                  # Angstrom/fs
+    ke = 0.5 * fr[0].get_masses()[0] * _amu * (v ** 2).sum(axis=(1, 2)) * 1e10 / _e
+    K, _ = kinetic_energies(CP2K / "si64md-1.ener")
+    assert abs((ke / K[1:len(fr) - 1]).mean() - 1) < 0.01
+
+
+def test_cp2k_stress_sign_and_density_and_hartree_cube():
+    """Stress: the negated CP2K tensor (ASE sign), so -trace/3 equals the printed '1/3 Trace' pressure; Si at
+    a = 5.43 A is below the PBE lattice constant, so it is compressive. Density cube: 256 electrons. V_HARTREE
+    cube (numbers run together, re-read by io.read_cube): negative at the nuclei, so it is the potential
+    energy of an electron, the LOCPOT convention (--potential-unit Ha, sign +1)."""
+    from compmattools import io
+
+    need(CP2K / "si64.out", CP2K / "si64-ELECTRON_DENSITY-1_0.cube", CP2K / "si64-v_hartree-1_0.cube")
+    s, atoms = io.read_stress(CP2K / "si64.out")
+    trace = float(re.search(r"STRESS\| 1/3 Trace\s+([-\d.Ee+]+)", (CP2K / "si64.out").read_text()).group(1)) * 1e-4
+    assert abs(-s[:3].mean() - trace) < 1e-8 and s[0] < 0
+    rho, _, _ = io.read_density(CP2K / "si64-ELECTRON_DENSITY-1_0.cube")
+    assert abs(rho.sum() - 256) < 0.01
+    v, at = io.read_cube(CP2K / "si64-v_hartree-1_0.cube")
+    n = np.array(v.shape)
+    idx = np.round(at.get_scaled_positions() * n).astype(int) % n
+    assert np.mean([v[tuple(i)] for i in idx]) < -4 and abs(v.mean()) < 1e-4
+
+
+def test_cp2k_timings():
+    from compmattools.tools.run_timings import run_timing
+
+    need(CP2K / "si64.out")
+    r = run_timing(CP2K / "si64.out")
+    assert r["code"] == "cp2k" and r["n_cores"] == 8 and abs(r["wall_time_s"] - 10.201) < 1e-9
+
+
+# ----------------------------------------------------------------------------- ABINIT test-suite references
+
+
+@pytest.mark.parametrize("name", ["tbase1_1.abo", "tbase3_5.abo", "tbase4_1.abo"])
+def test_abinit_homo_and_structure_against_printed_values(name):
+    """HOMO (or top occupied level) equals the printed 'Fermi (or HOMO) energy' where the dataset prints every
+    k-point; the cell from the outvars echo reproduces the last printed cell volume and the stress reproduces
+    the printed pressure (-trace/3)."""
+    from compmattools import registry
+    from compmattools.adapters.abinit import stress_abinit
+    from compmattools.structures import read_structure
+
+    need(ABI / name)
+    f = ABI / name
+    t = f.read_text()
+    assert registry.detect(f) == "abinit"
+    a = read_structure(f)
+    vols = re.findall(r"Unitary Cell Volume \(ucvol\) \[Bohr\^3\]=\s*([\d.E+-]+)", t) or re.findall(r"ucvol=\s*([\d.E+-]+)", t)
+    assert abs(a.get_volume() / 0.529177210903 ** 3 / float(vols[-1]) - 1) < 1e-7
+    P = float(re.findall(r"Pressure=\s*([-\d.E+]+)\s*GPa", t)[-1])
+    assert abs(-stress_abinit(f)[:3].mean() - P) < 1e-4 * max(1, abs(P))
+    if name == "tbase1_1.abo":
+        ev = registry.read("eigenvalues", f)
+        homo = float(re.findall(r"Fermi \(or HOMO\) energy \(hartree\) =\s*([-\d.]+)", t)[-1]) * 27.211386245988
+        assert ev.molecular and abs(ev.edges()["HOMO_eV"] - homo) < 1e-6
+
+
+def test_abinit_band_dataset_of_silicon():
+    """tbase3_5 dataset 2 (iscf = -2, 39 k-points along L-G-X-G, printed in eV): indirect gap, VBM at Gamma,
+    CBM on Gamma-X; the SCF dataset prints only one of its 10 k-points and is flagged."""
+    from compmattools import registry
+    from compmattools.plotting import band_info
+
+    need(ABI / "tbase3_5.abo")
+    bp = registry.read("bands", ABI / "tbase3_5.abo")
+    info = band_info(bp)
+    e = bp.energies[0]
+    assert info["gap_kind"] == "indirect" and abs(info["gap_eV"] - 0.45208) < 1e-5
+    assert np.allclose(registry.read("eigenvalues", ABI / "tbase3_5.abo").kpoints[e[:, 3].argmax()], 0)
+    assert [lab for _, lab in bp.ticks] == ["(0.5,0,0)", "(0,0,0)", "(0,0.5,0.5)", "(1,1,1)"]
+    scf = registry.read("eigenvalues", ABI / "tbase3_5.abo", dataset=1)
+    assert scf.warnings and "1 of 10" in scf.warnings[0]

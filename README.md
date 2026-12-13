@@ -15,7 +15,8 @@ folder has a README describing its scripts, inputs and outputs.
 | Folder | Contents |
 |---|---|
 | [`vasp/`](vasp/), [`qe/`](qe/), [`siesta/`](siesta/), [`orca/`](orca/), [`gaussian/`](gaussian/) | One folder per code with **the same scripts under the same names**: `gap.py`, `dos.py`, `bands.py`, `levels.py`, `vibrations.py`, `thermochemistry.py`, `charge_partition.py`, `charge_transfer.py`, `elastic.py`, `vacf.py`, `diffusion.py`, `huang_rhys.py`, `freysoldt.py`, `orbitals.py`, the structure tools and `timings.py`. Each folder's README lists its scripts and says why an analysis is missing where it does not exist for that code. |
-| [`compmattools/`](compmattools/) | The library: readers for all five codes (`io.py`, `structures.py`, `vibrations.py`), figure style (`style.py`, `plotting.py`), provenance, catalogue, and one implementation per analysis in [`compmattools/tools/`](compmattools/tools/). The per-code scripts call these. |
+| [`cp2k/`](cp2k/), [`fhi-aims/`](fhi-aims/), [`abinit/`](abinit/), [`castep/`](castep/), [`dmol3/`](dmol3/) | The same scripts for five more codes, where a reader exists: 20 for CP2K, 17 for CASTEP, 15 each for FHI-aims and ABINIT, 11 for DMol3. CP2K and ABINIT readers are checked on real outputs (CP2K 2026.2 runs; the ABINIT test-suite references); CASTEP and FHI-aims on the real outputs in ASE's test data. The CASTEP eigenvalue/band readers and the DMol3 eigenvalue reader are **not** checked on any real file (no access to either program); they print a warning when used. |
+| [`compmattools/`](compmattools/) | The library: readers for every code (`io.py`, `structures.py`, `vibrations.py`, `adapters/`), figure style (`style.py`, `plotting.py`), provenance, catalogue, and one implementation per analysis in [`compmattools/tools/`](compmattools/tools/). The per-code scripts call these. |
 | [`templates/`](templates/) | Paper-figure templates (projected DOS panels, level schemes). |
 | [`hpc/`](hpc/) | Speed-up, efficiency and OpenMP plots for benchmark timings, with example CSVs. `timings.py` in any code folder collects the timings. |
 | [`ml/`](ml/) | Machine-learning and dataset tools (tables, Materials Project). |
@@ -82,9 +83,13 @@ compmattools detect run.out     # which code wrote it, and what can be read from
 <!-- formats:start -->
 | code | eigenvalues | bands | pdos | spectrum | structure | trajectory |
 |---|---|---|---|---|---|---|
+| abinit | validated (own) | validated (own) | - | - | validated (own) | - |
 | adf | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
 | ase | - | - | - | - | delegated (ase) | delegated (ase) |
+| castep | reads (ase) | reads (ase) | - | - | delegated (ase) | validated (ase) |
+| cp2k | validated (own) | - | validated (own) | - | delegated (ase) | validated (ase) |
 | dalton | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |
+| dmol3 | reads (ase) | - | - | - | delegated (ase) | - |
 | fhi-aims | validated (own) | - | - | - | delegated (ase) | delegated (ase) |
 | gamess | validated (cclib) | - | - | validated (cclib) | delegated (cclib) | - |
 | gamess-uk | delegated (cclib) | - | - | delegated (cclib) | delegated (cclib) | - |

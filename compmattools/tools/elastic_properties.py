@@ -318,11 +318,12 @@ def main(argv=None):
                    help="VASP OUTCAR with TOTAL ELASTIC MODULI (IBRION = 6); for other codes use --from-stress")
     p.add_argument("--from-stress", nargs="+", metavar=("REFERENCE", "STRAINED"),
                    help="any periodic code: reference output then >= 6 strained outputs (VASP, QE pw.x with "
-                        "tstress, SIESTA .out); C is fitted by least squares to sigma = C e")
+                        "tstress, SIESTA .out, CP2K output with STRESS_TENSOR (one run per folder, cell from its "
+                        ".inp), ABINIT .abo, CASTEP .castep, FHI-aims output); C is fitted to sigma = C e")
     p.add_argument("--make-strains", metavar="STRUCTURE",
                    help="write +-delta strained cells of STRUCTURE for --code (then run them and use --from-stress)")
     p.add_argument("--delta", type=float, default=0.01, help="strain amplitude for --make-strains (default 0.01)")
-    p.add_argument("--code", choices=["vasp", "qe", "siesta"], default=None,
+    p.add_argument("--code", choices=["vasp", "qe", "siesta", "cp2k", "fhi-aims", "abinit", "castep"], default=None,
                    help="code of the outputs / of the strained inputs")
     p.add_argument("--outdir", help="where to write Cij.csv and output.csv (default: the OUTCAR's directory, as before)")
     p.add_argument("--directional", action="store_true",
@@ -332,7 +333,7 @@ def main(argv=None):
     add_json_argument(p)
     a = p.parse_args(argv)
     from .. import io as cio
-    a.code = a.code or cio.default_code(("vasp", "qe", "siesta"))
+    a.code = a.code or cio.default_code(cio.STRESS_CODES)
     if a.make_strains:
         from ..structures import read_structure, write_structure
 
@@ -341,7 +342,9 @@ def main(argv=None):
         base = read_structure(a.make_strains)
         outdir = Path(a.outdir or ".")
         outdir.mkdir(parents=True, exist_ok=True)
-        ext = {"vasp": "POSCAR", "qe": "pwi", "siesta": "fdf"}[a.code]
+        from ..structures import FILE_EXT
+
+        ext = FILE_EXT[a.code]
         for name, v, at in make_strained_cells(base, a.delta):
             f = outdir / (f"{name}.{ext}" if a.code != "vasp" else f"POSCAR_{name}")
             write_structure(at, f, a.code)

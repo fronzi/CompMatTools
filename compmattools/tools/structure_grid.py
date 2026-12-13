@@ -53,8 +53,9 @@ def main(argv=None):
     p.add_argument("--b", nargs="+", type=float, default=[3, 4], help="values of b, Angstrom (default 3 4)")
     p.add_argument("--c", nargs="+", type=float, default=[3, 4], help="values of c, Angstrom (default 3 4)")
     p.add_argument("--outdir", default=".", help="where to write the POSCAR files (default: current directory)")
-    p.add_argument("--out-code", choices=["vasp", "qe", "siesta", "cif", "xyz"],
-                   default=__import__("compmattools.io", fromlist=["x"]).default_code(("vasp", "qe", "siesta")) or "vasp",
+    p.add_argument("--out-code", choices=__import__("compmattools.structures", fromlist=["x"]).PERIODIC_WRITE_CODES,
+                   default=__import__("compmattools.io", fromlist=["x"]).default_code(
+                       __import__("compmattools.io", fromlist=["x"]).PERIODIC_CODES) or "vasp",
                    help="file format of the structures (default vasp POSCAR)")
     p.add_argument("--unique", action="store_true",
                    help="write one structure per group of equivalent structures (default: all, as in the original)")
@@ -78,7 +79,9 @@ def main(argv=None):
         space_group = analyzer.get_space_group_symbol()
         formula = structure.formula.replace(" ", "")
         # "/" in symbols such as I4/mmm would be read as a directory separator
-        ext = {"vasp": "vasp", "qe": "pwi", "siesta": "fdf", "cif": "cif", "xyz": "xyz"}[a.out_code]
+        from ..structures import FILE_EXT
+
+        ext = FILE_EXT[a.out_code]
         poscar_filename = os.path.join(a.outdir, f"{formula}_{space_group.replace('/', '_')}_cell{i+1}.{ext}")
         if a.out_code == "vasp":
             structure.to(filename=poscar_filename, fmt="poscar")

@@ -212,3 +212,48 @@ def test_readme_formats_table_is_current():
     text = (ROOT / "README.md").read_text()
     block = text.split("<!-- formats:start -->\n", 1)[1].split("\n<!-- formats:end -->", 1)[0]
     assert block == registry.formats_table(), "README formats table is stale: paste registry.formats_table()"
+
+
+# ----------------------------------------------------------------------------- CASTEP and FHI-aims (ASE test data)
+
+
+def test_castep_md_positions_reproduce_the_printed_kinetic_energy(tmp_path):
+    """CASTEP 23.1 Si8 MD (dt = 1 fs): kinetic energy of frame 1 from the central difference of the positions
+    (minimum image) equals the printed 0.269980 eV within 1e-4 relative; stress sign: printed pressure = -trace/3."""
+    import shutil
+
+    from ase.units import GPa, _amu, _e
+
+    from compmattools import io
+
+    src = ase_testdata() / "castep" / "md.castep"
+    if not src.is_file():
+        pytest.skip("castep/md.castep is in ASE's test data from ASE 3.24 on")
+    f = tmp_path / "md.castep"
+    shutil.copy(src, f)
+    assert registry.detect(f) == "castep"
+    fr = registry.read("trajectory", f)
+    d = fr[2].positions - fr[0].positions
+    fd = np.linalg.solve(fr[0].cell[:].T, d.T).T
+    d = (fd - np.round(fd)) @ fr[0].cell[:]
+    ke = 0.5 * fr[0].get_masses()[0] * _amu * ((d / 2.0) ** 2).sum() * 1e10 / _e
+    printed = [float(x) for x in re.findall(r"Kinetic\s+Energy:\s*([-\d.]+)", f.read_text())]
+    assert abs(ke / printed[1] - 1) < 1e-4
+    s, _ = io.read_stress(f, "castep")
+    P = float(re.findall(r"Pressure:\s*([-\d.]+)", f.read_text())[-1])
+    assert abs(-s[:3].mean() - P) < 1e-3
+
+
+def test_fhi_aims_stress_sign():
+    """FHI-aims numerical stress (eV/A^3): the printed pressure equals -trace/3, ASE's sign, so read_stress
+    returns the printed tensor converted to GPa."""
+    from compmattools import io
+
+    f = ase_testdata() / "aims" / "numerical_stress.out"
+    try:
+        s, _ = io.read_stress(f, "fhi-aims")
+    except StopIteration:  # ASE 3.23's aims-output reader stops on this file; 3.29 reads it
+        pytest.skip("this ASE version cannot read aims/numerical_stress.out (ASE 3.29 can)")
+    t = f.read_text()
+    P = float(re.search(r"Pressure:\s*([-\d.]+)\s*\[eV/A\*\*3\]", t).group(1)) * 160.21766208
+    assert abs(-s[:3].mean() - P) < 1e-4

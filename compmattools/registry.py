@@ -174,6 +174,9 @@ def read(kind, path, code=None, **kw):
     for attr, val in (("code", code), ("source", str(path))):
         if hasattr(obj, attr) and not getattr(obj, attr):
             setattr(obj, attr, val)
+    if ad.status == "reads" and isinstance(getattr(obj, "warnings", None), list):
+        obj.warnings.append(f"The {kind} reader for {code} has not been checked on a real output of the program "
+                            f"({ad.evidence}); compare with values the program prints before relying on it.")
     return obj
 
 

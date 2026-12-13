@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-WRITE_CODES = ("vasp", "qe", "siesta", "orca", "gaussian", "cif", "xyz")
+WRITE_CODES = ("vasp", "qe", "siesta", "orca", "gaussian", "cp2k", "fhi-aims", "abinit", "castep", "dmol3", "cif", "xyz")
 
 
 def guess_format(path) -> str | None:
@@ -37,8 +37,26 @@ def guess_format(path) -> str | None:
         return "struct_out"
     if n.endswith((".cif",)):
         return "cif"
+    if re.search(r"-pos-\d+\.xyz$", n) and any(p.parent.glob("*.inp")):
+        return "cp2k-pos"
     if n.endswith(".xyz"):
         return "extxyz"
+    if n == "geometry.in" or n.endswith(".geometry.in"):
+        return "aims"
+    if n.endswith(".castep"):
+        return "castep-castep"
+    if n.endswith(".cell"):
+        return "castep-cell"
+    if n.endswith(".geom"):
+        return "castep-geom"
+    if n.endswith(".car"):
+        return "dmol-car"
+    if n.endswith(".arc"):
+        return "dmol-arc"
+    if n.endswith(".abo"):
+        return "abinit-out"
+    if n.endswith(".restart") and "&FORCE_EVAL" in p.read_text(errors="ignore")[:200000]:
+        return "cp2k-restart"
     if n.endswith((".gjf", ".com")):
         return "gaussian-in"
     if n.endswith((".pwi",)):
@@ -57,6 +75,12 @@ def guess_format(path) -> str | None:
         return "gaussian-out"
     if "O   R   C   A" in head or "CARTESIAN COORDINATES (ANGSTROEM)" in head:
         return "orca"
+    if "Invoking FHI-aims" in head:
+        return "aims-output"
+    if ".Version" in head[:3000] and "ABINIT" in head[:3000]:
+        return "abinit-out"
+    if "CCC   AA    SSS  TTTTT  EEEEE  PPPP" in head[:3000]:
+        return "castep-castep"
     return None
 
 
@@ -92,6 +116,12 @@ def read_structure(path, fmt: str | None = None):
     fmt = fmt or guess_format(path)
     if fmt == "orca":
         return read_orca(path)
+    if fmt == "cp2k-pos":
+        return read_frames(path)[-1]
+    if fmt == "abinit-out":  # ASE's reader drops acell on multi-dataset outputs
+        from .adapters.abinit import structure_abinit
+
+        return structure_abinit(path)
     if fmt is None:
         return read(str(path), index=-1)
     if fmt == "vasp-xml":
@@ -119,7 +149,8 @@ def to_pymatgen(atoms):
 
 def write_structure(atoms, path, code: str, charge: int = 0, multiplicity: int = 1):
     """Write atoms for a code: 'vasp' (POSCAR), 'qe' (pw.x input skeleton), 'siesta' (fdf block),
-    'orca' ('* xyz' block), 'gaussian' (input via ASE), 'cif', 'xyz'."""
+    'orca' ('* xyz' block), 'gaussian' (input via ASE), 'cp2k' (&CELL/&COORD block), 'fhi-aims' (geometry.in),
+    'abinit' (structure variables), 'castep' (.cell), 'dmol3' (.car), 'cif', 'xyz'."""
     from ase.io import write
 
     path = Path(path)
@@ -134,6 +165,16 @@ def write_structure(atoms, path, code: str, charge: int = 0, multiplicity: int =
         path.write_text(f"* xyz {charge} {multiplicity}\n{body}\n*\n")
     elif code == "gaussian":
         write(str(path), atoms, format="gaussian-in", charge=charge, mult=multiplicity)
+    elif code == "cp2k":
+        path.write_text(cp2k_subsys_block(atoms))
+    elif code == "fhi-aims":
+        write(str(path), atoms, format="aims")
+    elif code == "abinit":
+        path.write_text(abinit_structure_block(atoms))
+    elif code == "castep":
+        write(str(path), atoms, format="castep-cell")
+    elif code == "dmol3":
+        write(str(path), atoms, format="dmol-car")
     elif code == "cif":
         write(str(path), atoms, format="cif")
     elif code == "xyz":
@@ -141,6 +182,37 @@ def write_structure(atoms, path, code: str, charge: int = 0, multiplicity: int =
     else:
         raise ValueError(f"unknown code {code!r}; choose from {', '.join(WRITE_CODES)}")
     return path
+
+
+FILE_EXT = {"vasp": "vasp", "qe": "pwi", "siesta": "fdf", "orca": "inp", "gaussian": "gjf", "cp2k": "cp2k.inc",
+            "fhi-aims": "geometry.in", "abinit": "abi.inc", "castep": "cell", "dmol3": "car", "cif": "cif", "xyz": "xyz"}
+PERIODIC_WRITE_CODES = ("vasp", "qe", "siesta", "cp2k", "fhi-aims", "abinit", "castep", "dmol3", "cif", "xyz")
+
+
+def abinit_structure_block(atoms) -> str:
+    """ABINIT structure variables (natom, ntypat, typat, znucl, acell, rprim, xangst) to include in an input."""
+    nums = list(dict.fromkeys(atoms.numbers))
+    typat = " ".join(str(nums.index(z) + 1) for z in atoms.numbers)
+    lines = [f"natom {len(atoms)}", f"ntypat {len(nums)}", f"typat {typat}", "znucl " + " ".join(map(str, nums)),
+             "acell 3*1.0 Angstrom", "rprim"]
+    lines += [f"  {v[0]:.10f} {v[1]:.10f} {v[2]:.10f}" for v in atoms.cell]
+    lines += ["xangst"] + [f"  {x:.10f} {y:.10f} {z:.10f}" for x, y, z in atoms.positions]
+    return "\n".join(lines) + "\n"
+
+
+def cp2k_subsys_block(atoms) -> str:
+    """&CELL and &COORD sections (Angstrom) to paste into FORCE_EVAL/SUBSYS of a CP2K input."""
+    out = []
+    if atoms.cell.rank == 3:
+        out.append("&CELL")
+        for lab, v in zip("ABC", atoms.cell):
+            out.append(f"  {lab} {v[0]:.10f} {v[1]:.10f} {v[2]:.10f}")
+        out.append("  PERIODIC XYZ" if all(atoms.pbc) else "  PERIODIC NONE")
+        out.append("&END CELL")
+    out.append("&COORD")
+    out += [f"  {a.symbol:2s} {a.position[0]:16.10f} {a.position[1]:16.10f} {a.position[2]:16.10f}" for a in atoms]
+    out.append("&END COORD")
+    return "\n".join(out) + "\n"
 
 
 def siesta_fdf_block(atoms) -> str:
@@ -176,8 +248,10 @@ def read_frames(path, cell_from=None, fmt=None):
 
     p = Path(path)
     fmt = fmt or (guess_format(p) if not p.name.lower().endswith(".ani") else "xyz")
-    if fmt == "vasp-xml":
-        fmt = "vasp-xml"
+    if fmt == "cp2k-pos":  # CP2K MOTION/PRINT/TRAJECTORY xyz: no cell in the file, it comes from the input
+        from .adapters.cp2k import trajectory_cp2k
+
+        return trajectory_cp2k(p, cell_from)
     frames = read(str(p), index=":", format=fmt)
     if cell_from:
         ref = read_structure(cell_from)

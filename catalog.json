@@ -253,7 +253,7 @@
       "id": "poscar_layer_distances",
       "path": "compmattools/tools/layer_distances.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "structure-analysis",
       "purpose": "Group atoms into z-layers and list, ranked, the interatomic distances within each layer (minimum image), grouping equal distances within a tolerance.",
       "inputs": ["POSCAR (default ./POSCAR)."],
@@ -273,13 +273,14 @@
       "json_output": false,
       "changes": [
         "File name and tolerances are arguments.",
-        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz)."
+        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz).",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_layer_distances_graphene_shells"], "checks": "Graphene 3 x 3: in-layer shells a/sqrt(3), a, 2a/sqrt(3) (a = 2.46 A).", "not_covered": "Buckled layers (each distinct z starts a layer, as documented)."},
       "former_paths": ["VASPtools/poscar-interlayer-distances.py"],
       "module": "compmattools.tools.layer_distances",
-      "per_code_scripts": {"vasp": "vasp/layer_distances.py", "qe": "qe/layer_distances.py", "siesta": "siesta/layer_distances.py"},
+      "per_code_scripts": {"vasp": "vasp/layer_distances.py", "qe": "qe/layer_distances.py", "siesta": "siesta/layer_distances.py", "cp2k": "cp2k/layer_distances.py", "fhi-aims": "fhi-aims/layer_distances.py", "abinit": "abinit/layer_distances.py", "castep": "castep/layer_distances.py", "dmol3": "dmol3/layer_distances.py"},
       "not_available": {"orca": "molecular code: no periodic cell (layers are defined in a slab)", "gaussian": "molecular code: no periodic cell (layers are defined in a slab)"},
       "superseded_by": null
     },
@@ -358,7 +359,7 @@
       "id": "c3v_defects",
       "path": "compmattools/tools/c3v_defects.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "defects",
       "purpose": "Substitute or remove atoms around the atom closest to the centre of a diamond supercell, to build C3v-type defects such as NV: the centre, its first neighbour, its other neighbours, and the carbon neighbours of the first neighbour each get a symbol or 'V' (vacancy). Writes a POSCAR.",
       "inputs": ["Pristine diamond supercell in POSCAR format (default POSCAR).", "--elements: four symbols, e.g. V N C C for NV."],
@@ -383,13 +384,14 @@
         "Added a command-line driver (the file had none).",
         "Cutoff is an option (default 1.6 A, as before).",
         "New check: stops if the same site is marked as a vacancy twice; before, the second deletion removed an unrelated atom.",
-        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz). Output written for the chosen code (--out-code)."
+        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz). Output written for the chosen code (--out-code).",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_c3v_defects_symmetry_of_nv_and_substitution"], "checks": "64-atom diamond cell: the NV cell (centre vacancy, first neighbour N) has space group R3m (160, point group C3v) and 63 atoms; a lone substitution keeps Td (P-43m, 215).", "not_covered": "Non-orthogonal cells (the centre is found from half the cell diagonal)."},
       "former_paths": ["VASPtools/C3vDefects.py"],
       "module": "compmattools.tools.c3v_defects",
-      "per_code_scripts": {"vasp": "vasp/defect_c3v.py", "qe": "qe/defect_c3v.py", "siesta": "siesta/defect_c3v.py"},
+      "per_code_scripts": {"vasp": "vasp/defect_c3v.py", "qe": "qe/defect_c3v.py", "siesta": "siesta/defect_c3v.py", "cp2k": "cp2k/defect_c3v.py", "fhi-aims": "fhi-aims/defect_c3v.py", "abinit": "abinit/defect_c3v.py", "castep": "castep/defect_c3v.py", "dmol3": "dmol3/defect_c3v.py"},
       "not_available": {"orca": "molecular code: no periodic cell", "gaussian": "molecular code: no periodic cell"},
       "superseded_by": null
     },
@@ -397,7 +399,7 @@
       "id": "charge_count",
       "path": "compmattools/tools/charge_count.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K"],
       "category": "charge-analysis",
       "purpose": "Electrons below and above an interface plane in a CHGCAR (e.g. a metal/MoS2 slab). The plane is halfway in fractional z between the highest atom of the lower species and the lowest atom of the upper species. Electron counts are grid sums divided by the number of grid points.",
       "inputs": ["CHGCAR (default ./CHGCAR).", "Structure file used to place the interface (default ./POSCAR).", "--lower / --upper species (defaults Au and S, as in the original)."],
@@ -420,21 +422,22 @@
         "Line 18 fixed: it read .species_string from numpy rows of frac_coords (AttributeError on every input); it now iterates over sites.",
         "Reports electrons (grid sum / N_grid). The original printed the raw grid sum as 'Total charge'; the raw sums are still printed and saved, labelled as such.",
         "Species and file names are options (defaults as before).",
-        "Reads a VASP CHGCAR or a Gaussian-cube density (QE pp.x, SIESTA, ORCA orca_plot, Gaussian cubegen; e/Bohr^3), and the structure from any format."
+        "Reads a VASP CHGCAR or a Gaussian-cube density (QE pp.x, SIESTA, ORCA orca_plot, Gaussian cubegen; e/Bohr^3), and the structure from any format.",
+        "2026-12-13: per-code scripts for CP2K (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_charge_count_uniform_density", "tests/test_crosscode.py::test_density_cube_and_chgcar_agree"], "checks": "Uniform density: electron count and plane partition match N and N z_p on the grid. The same density as CHGCAR and as a cube gives the same electron counts.", "not_covered": "CHGCAR files written by pymatgen from the model density, not by VASP."},
       "former_paths": ["VASPtools/ChargeCount.py"],
       "module": "compmattools.tools.charge_count",
-      "per_code_scripts": {"vasp": "vasp/charge_partition.py", "qe": "qe/charge_partition.py", "siesta": "siesta/charge_partition.py", "orca": "orca/charge_partition.py", "gaussian": "gaussian/charge_partition.py"},
-      "not_available": {},
+      "per_code_scripts": {"vasp": "vasp/charge_partition.py", "qe": "qe/charge_partition.py", "siesta": "siesta/charge_partition.py", "orca": "orca/charge_partition.py", "gaussian": "gaussian/charge_partition.py", "cp2k": "cp2k/charge_partition.py"},
+      "not_available": {"fhi-aims": "no density file of this code checked yet (a Gaussian cube in e/Bohr^3 from any code works with the cp2k/ script)", "abinit": "no density file of this code checked yet (a Gaussian cube in e/Bohr^3 from any code works with the cp2k/ script)", "castep": "no density file of this code checked yet (a Gaussian cube in e/Bohr^3 from any code works with the cp2k/ script)", "dmol3": "no density file of this code checked yet (a Gaussian cube in e/Bohr^3 from any code works with the cp2k/ script)"},
       "superseded_by": null
     },
     {
       "id": "charge_transfer",
       "path": "compmattools/tools/charge_transfer.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K"],
       "category": "charge-analysis",
       "purpose": "Charge transfer across a metal/MoS2-type interface, for a series of systems, from the CHGCARs of the combined system and of the two isolated fragments in the same cell. Reports the plane-partitioned transfer dN_lower = N_below(AB) - N_below(A) - N_below(B) (and above), the original script's definition N_below(AB) - N_total(A), and a check of the electron count against NELECT.",
       "inputs": ["Per system directory (default pattern '{m}-MoS2'): CHGCAR, CHGCAR.{m}, CHGCAR.MoS2, CONTCAR, OUTCAR (for NELECT). Patterns and species are options.", "--metals: the list substituted for {m}."],
@@ -459,21 +462,22 @@
         "Adds the plane-partitioned transfer of the density difference, alongside the original definition.",
         "NELECT is read from the 'NELECT =' line of OUTCAR instead of pymatgen's Outcar parser, and compared with the integrated charge.",
         "The interface uses fractional z (the original used Cartesian z divided by c_zz, the same thing when c is along z).",
-        "Densities may be CHGCARs or cubes (--ab-chgcar, --lower-chgcar, --upper-chgcar patterns); structure in any format; NELECT check only when an OUTCAR is present."
+        "Densities may be CHGCARs or cubes (--ab-chgcar, --lower-chgcar, --upper-chgcar patterns); structure in any format; NELECT check only when an OUTCAR is present.",
+        "2026-12-13: per-code scripts for CP2K (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_charge_transfer_step_densities"], "checks": "Step densities with known transfer: dN = -2 / +2 electrons and conservation of the total.", "not_covered": "Model densities; no real heterostructure."},
       "former_paths": ["VASPtools/ChargeTransfer.py"],
       "module": "compmattools.tools.charge_transfer",
-      "per_code_scripts": {"vasp": "vasp/charge_transfer.py", "qe": "qe/charge_transfer.py", "siesta": "siesta/charge_transfer.py", "orca": "orca/charge_transfer.py", "gaussian": "gaussian/charge_transfer.py"},
-      "not_available": {},
+      "per_code_scripts": {"vasp": "vasp/charge_transfer.py", "qe": "qe/charge_transfer.py", "siesta": "siesta/charge_transfer.py", "orca": "orca/charge_transfer.py", "gaussian": "gaussian/charge_transfer.py", "cp2k": "cp2k/charge_transfer.py"},
+      "not_available": {"fhi-aims": "no density file of this code checked yet (a Gaussian cube in e/Bohr^3 from any code works with the cp2k/ script)", "abinit": "no density file of this code checked yet (a Gaussian cube in e/Bohr^3 from any code works with the cp2k/ script)", "castep": "no density file of this code checked yet (a Gaussian cube in e/Bohr^3 from any code works with the cp2k/ script)", "dmol3": "no density file of this code checked yet (a Gaussian cube in e/Bohr^3 from any code works with the cp2k/ script)"},
       "superseded_by": null
     },
     {
       "id": "chem_group_count",
       "path": "compmattools/tools/chem_groups.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "structure-analysis",
       "purpose": "Count CH, CH2, CH3, CH4, hydroxyl and water groups in a structure from O-H and C-H neighbour cutoffs (minimum image over the 27 neighbouring cells), and list isolated atoms.",
       "inputs": ["POSCAR/CONTCAR-format file."],
@@ -490,13 +494,14 @@
       "json_output": false,
       "changes": [
         "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz).",
-        "The POSCAR reader that assumed Cartesian coordinates is replaced by ASE (Direct and Cartesian, Selective dynamics handled). Checked on ORCA's dvb geometry: 6 CH, 2 CH2, 2 C without H."
+        "The POSCAR reader that assumed Cartesian coordinates is replaced by ASE (Direct and Cartesian, Selective dynamics handled). Checked on ORCA's dvb geometry: 6 CH, 2 CH2, 2 C without H.",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_chem_groups_known_molecules"], "checks": "Methane, ethane, ethylene, benzene, methanol and water in one box: CH4 1, CH3 3, CH2 2, CH 6, hydroxyl 1, water 1, no isolated atoms.", "not_covered": "Strained or reactive geometries near the 1.2 A cutoffs."},
       "former_paths": ["VASPtools/ChemGroupCount.py"],
       "module": "compmattools.tools.chem_groups",
-      "per_code_scripts": {"vasp": "vasp/chem_groups.py", "qe": "qe/chem_groups.py", "siesta": "siesta/chem_groups.py", "orca": "orca/chem_groups.py", "gaussian": "gaussian/chem_groups.py"},
+      "per_code_scripts": {"vasp": "vasp/chem_groups.py", "qe": "qe/chem_groups.py", "siesta": "siesta/chem_groups.py", "orca": "orca/chem_groups.py", "gaussian": "gaussian/chem_groups.py", "cp2k": "cp2k/chem_groups.py", "fhi-aims": "fhi-aims/chem_groups.py", "abinit": "abinit/chem_groups.py", "castep": "castep/chem_groups.py", "dmol3": "dmol3/chem_groups.py"},
       "not_available": {},
       "superseded_by": null
     },
@@ -504,7 +509,7 @@
       "id": "diffusion_green_kubo",
       "path": "compmattools/tools/diffusion_green_kubo.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "CP2K", "FHI-aims", "CASTEP"],
       "category": "molecular-dynamics",
       "purpose": "Self-diffusion coefficient from a velocity autocorrelation function by the Green-Kubo relation D = (1/3) * integral of VACF dt (trapezoid rule), for every VACF* file in the working directory.",
       "inputs": ["Files whose names start with VACF (configurable) in DIR: column 1 time lag (default unit fs, --time-unit-s), column 2 VACF in m^2/s^2."],
@@ -529,21 +534,22 @@
         "np.trapz replaced by numpy.trapezoid where available (same rule).",
         "Files with a NaN result and files with non-uniform time steps are reported (the original collected NaN files but never showed them).",
         "Files are processed in sorted order.",
-        "2026-12-02: plateau of the running integral (--plateau-window, default last half of the lags) and its relative drift (--drift-tol); new CSV columns D_plateau (cm^2/s), plateau_drift_rel, plateau_ok; the original column (integral to the last lag) is unchanged. Bug fix: files <prefix>*.json (provenance records written by vacf_from_md next to the VACF files) were read as VACF data and stopped the run."
+        "2026-12-02: plateau of the running integral (--plateau-window, default last half of the lags) and its relative drift (--drift-tol); new CSV columns D_plateau (cm^2/s), plateau_drift_rel, plateau_ok; the original column (integral to the last lag) is unchanged. Bug fix: files <prefix>*.json (provenance records written by vacf_from_md next to the VACF files) were read as VACF data and stopped the run.",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, CASTEP (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_green_kubo_exponential_vacf", "tests/test_benchmarks.py::test_green_kubo_from_simulated_ou_velocities", "tests/test_crosscode.py::test_vacf_to_diffusion_ornstein_uhlenbeck", "tests/test_transport.py::test_vacf_tool_end_to_end_then_green_kubo_reads_its_files"], "checks": "Ornstein-Uhlenbeck process: D = kT/(m g) from the exact exponential VACF (relative error < 1e-5) and from a VACF estimated on a simulated trajectory (within 5%).", "not_covered": "Unit conventions of real VACF files (m^2/s^2, fs) are assumed, not checked."},
       "former_paths": ["VASPtools/DiffusionCoeff.py"],
       "module": "compmattools.tools.diffusion_green_kubo",
-      "per_code_scripts": {"vasp": "vasp/diffusion.py", "qe": "qe/diffusion.py", "siesta": "siesta/diffusion.py", "orca": "orca/diffusion.py"},
-      "not_available": {"gaussian": "no VACF source: see vacf"},
+      "per_code_scripts": {"vasp": "vasp/diffusion.py", "qe": "qe/diffusion.py", "siesta": "siesta/diffusion.py", "orca": "orca/diffusion.py", "cp2k": "cp2k/diffusion.py", "fhi-aims": "fhi-aims/diffusion.py", "castep": "castep/diffusion.py"},
+      "not_available": {"gaussian": "no VACF source: see vacf", "abinit": "no VACF source: see vacf", "dmol3": "no VACF source: see vacf"},
       "superseded_by": null
     },
     {
       "id": "elastic_properties",
       "path": "compmattools/tools/elastic_properties.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "CP2K", "FHI-aims", "ABINIT", "CASTEP"],
       "category": "mechanical-properties",
       "purpose": "Read the 6x6 elastic tensor from the TOTAL ELASTIC MODULI block of an OUTCAR (kBar, divided by 10 to GPa) and compute Voigt, Reuss and Voigt-Reuss-Hill bulk and shear moduli and the isotropic Poisson ratio. Optional directional Young's modulus, linear compressibility and shear maps.",
       "inputs": ["OUTCAR from an IBRION = 6, ISIF >= 3 run (default ./OUTCAR)."],
@@ -566,14 +572,15 @@
         "The directional maps, unreachable after sys.exit in the original, run with --directional; pylab.colorbar replaced by plt.colorbar, tick labels trimmed to the 6 ticks, and a stray imshow in the shear loop removed so that it runs on current matplotlib.",
         "The tensor is reordered to Voigt order (xx, yy, zz, yz, xz, xy) from the component labels printed in the OUTCAR ('Direction' line and row labels), so the directional maps index the compliance correctly whatever order the file uses. Cij.csv is written in Voigt order with row and column labels. K and G do not depend on this order.",
         "Directional maps redrawn: theta in [0, pi] and phi in [0, 2pi] with correct tick labels (the original plotted 0-2pi on both axes but labelled the 0-6 extent with 7 labels), colour bars with units (GPa, 1/TPa), labelled contours, shear modulus for chi = 0, pi/4, pi/2, 3pi/4. Saved as YoungsModulus, LinearCompress and ShearModulus .pdf/.png with caveats (were .eps, and the shear figure was never saved). Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.",
-        "--make-strains writes +-delta strained cells for VASP, QE or SIESTA; --from-stress fits C to sigma = C e from the reference and strained outputs of any of those codes (least squares; the fit quality is reported)."
+        "--make-strains writes +-delta strained cells for VASP, QE or SIESTA; --from-stress fits C to sigma = C e from the reference and strained outputs of any of those codes (least squares; the fit quality is reported).",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_elastic_moduli.py", "tests/test_benchmarks.py::test_directional_young_modulus_cubic", "tests/test_benchmarks.py::test_outcar_component_order_is_read_from_the_file", "tests/test_crosscode.py::test_stiffness_fit_through_written_and_read_cells"], "checks": "Voigt, Reuss and Hill moduli of isotropic and cubic tensors against closed forms; directional E[100], E[111] and the isotropic linear compressibility of a cubic crystal; component reordering from the OUTCAR labels. Stress-strain fit returns C exactly from strained cells written for QE and VASP and read back.", "not_covered": "Not checked on a real VASP OUTCAR; the reader was run on tensors written in the OUTCAR block layout."},
       "former_paths": ["VASPtools/ElasticProperties.py"],
       "module": "compmattools.tools.elastic_properties",
-      "per_code_scripts": {"vasp": "vasp/elastic.py", "qe": "qe/elastic.py", "siesta": "siesta/elastic.py"},
-      "not_available": {"orca": "molecular code: no periodic cell", "gaussian": "molecular code: no periodic cell"},
+      "per_code_scripts": {"vasp": "vasp/elastic.py", "qe": "qe/elastic.py", "siesta": "siesta/elastic.py", "cp2k": "cp2k/elastic.py", "fhi-aims": "fhi-aims/elastic.py", "abinit": "abinit/elastic.py", "castep": "castep/elastic.py"},
+      "not_available": {"orca": "molecular code: no periodic cell", "gaussian": "molecular code: no periodic cell", "dmol3": "the DMol3 stress is not parsed yet"},
       "superseded_by": null
     },
     {
@@ -614,7 +621,7 @@
       "id": "generate_bilayers",
       "path": "compmattools/tools/bilayers.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "structure-generation",
       "purpose": "Find commensurate supercells of two 2D layers with pymatgen's ZSLGenerator (Zur-McGill), or near-commensurate ones by a fallback search, pick one by strain and area, write the matched supercells and optionally a stacked bilayer, and log every candidate to CSV.",
       "inputs": ["Substrate and film POSCARs (--substrate, --film; defaults POSCAR_WO3 and POSCAR_graphene). Every setting of the configuration block is also an option."],
@@ -634,13 +641,14 @@
         "A missing ZSLGenerator is reported when the tool runs instead of calling sys.exit at import.",
         "The CSV file name is read when the CSV is written, so --csv takes effect.",
         "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz). Output written for the chosen code (--out-code).",
-        "2026-12-02: bug fix in the near-commensurate fallback (best_near_commensurate). The max_cells budget was spent on the first two film matrices, so a 2 x 2 film cell was never tried: for an exact 2:1 lattice ratio it returned a cell with score 48.6 instead of 0. Matrices are now tried by increasing area and only pairs with areas within max_area_mismatch (default 10 %) count towards max_cells."
+        "2026-12-02: bug fix in the near-commensurate fallback (best_near_commensurate). The max_cells budget was spent on the first two film matrices, so a 2 x 2 film cell was never tried: for an exact 2:1 lattice ratio it returned a cell with score 48.6 instead of 0. Matrices are now tried by increasing area and only pairs with areas within max_area_mismatch (default 10 %) count towards max_cells.",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_bilayers_commensurate_fallback_finds_the_exact_match"], "checks": "Film a = 2.46 A on a substrate a = 4.92 A: the near-commensurate search returns the 2 x 2 / 1 x 1 cell with zero strain first. (Graphene-like 2.46 on 2.504 A gives 1.789 % strain, (2.504 - 2.46)/2.46.)", "not_covered": "The ZSL path (pymatgen ZSLGenerator) and the written bilayer files are not checked here."},
       "former_paths": ["VASPtools/GenerateBilayers.py"],
       "module": "compmattools.tools.bilayers",
-      "per_code_scripts": {"vasp": "vasp/bilayers.py", "qe": "qe/bilayers.py", "siesta": "siesta/bilayers.py"},
+      "per_code_scripts": {"vasp": "vasp/bilayers.py", "qe": "qe/bilayers.py", "siesta": "siesta/bilayers.py", "cp2k": "cp2k/bilayers.py", "fhi-aims": "fhi-aims/bilayers.py", "abinit": "abinit/bilayers.py", "castep": "castep/bilayers.py", "dmol3": "dmol3/bilayers.py"},
       "not_available": {"orca": "molecular code: no periodic cell", "gaussian": "molecular code: no periodic cell"},
       "superseded_by": null
     },
@@ -648,7 +656,7 @@
       "id": "generate_structure_grid",
       "path": "compmattools/tools/structure_grid.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "structure-generation",
       "purpose": "Two-atom orthorhombic cells (sites at 0 and 1/2,1/2,1/2) for every pair of the given elements and every combination of a, b, c; groups equivalent structures with StructureMatcher and prints their space groups; writes each structure (or one per group with --unique) as a POSCAR.",
       "inputs": ["--elements and --a/--b/--c values (Angstrom); defaults Si Si Li and 3, 4 as in the original."],
@@ -668,13 +676,14 @@
         "The angle loop was removed: the angles were never used, so it wrote 8 identical copies of every structure (now 48 files instead of 384 with the defaults).",
         "'/' in space-group symbols (e.g. I4/mmm) is replaced by '_' in file names; it was read as a directory.",
         "Elements, lattice constants and output directory are arguments; --unique writes one structure per group.",
-        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz). Output written for the chosen code (--out-code)."
+        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz). Output written for the chosen code (--out-code).",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_structure_grid_symmetry_and_count"], "checks": "Cell count n_a n_b n_c x pairs; cubic equal atoms Im-3m (229), cubic different atoms Pm-3m (221), tetragonal equal atoms I4/mmm (139).", "not_covered": "Nothing beyond the two-atom body-centred cells the tool makes."},
       "former_paths": ["VASPtools/GenerateStructure.py"],
       "module": "compmattools.tools.structure_grid",
-      "per_code_scripts": {"vasp": "vasp/structure_grid.py", "qe": "qe/structure_grid.py", "siesta": "siesta/structure_grid.py"},
+      "per_code_scripts": {"vasp": "vasp/structure_grid.py", "qe": "qe/structure_grid.py", "siesta": "siesta/structure_grid.py", "cp2k": "cp2k/structure_grid.py", "fhi-aims": "fhi-aims/structure_grid.py", "abinit": "abinit/structure_grid.py", "castep": "castep/structure_grid.py", "dmol3": "dmol3/structure_grid.py"},
       "not_available": {"orca": "molecular code: no periodic cell", "gaussian": "molecular code: no periodic cell"},
       "superseded_by": null
     },
@@ -748,14 +757,14 @@
       "former_paths": ["VASPtools/Huang-Rhys.py"],
       "module": "compmattools.tools.huang_rhys",
       "per_code_scripts": {"vasp": "vasp/huang_rhys.py", "qe": "qe/huang_rhys.py", "siesta": "siesta/huang_rhys.py", "orca": "orca/huang_rhys.py", "gaussian": "gaussian/huang_rhys.py"},
-      "not_available": {},
+      "not_available": {"cp2k": "huang_rhys.py reads energies and phonon modes of VASP, QE, SIESTA, ORCA and Gaussian only; S and hw from elsewhere go straight into lineshape.py", "fhi-aims": "huang_rhys.py reads energies and phonon modes of VASP, QE, SIESTA, ORCA and Gaussian only; S and hw from elsewhere go straight into lineshape.py", "abinit": "huang_rhys.py reads energies and phonon modes of VASP, QE, SIESTA, ORCA and Gaussian only; S and hw from elsewhere go straight into lineshape.py", "castep": "huang_rhys.py reads energies and phonon modes of VASP, QE, SIESTA, ORCA and Gaussian only; S and hw from elsewhere go straight into lineshape.py", "dmol3": "huang_rhys.py reads energies and phonon modes of VASP, QE, SIESTA, ORCA and Gaussian only; S and hw from elsewhere go straight into lineshape.py"},
       "superseded_by": null
     },
     {
       "id": "pl_lineshape",
       "path": "compmattools/tools/pl_lineshape.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "defects",
       "purpose": "Photoluminescence (or absorption) line shape of a defect from partial Huang-Rhys factors with the generating function: phonon sideband, zero-phonon line, Debye-Waller factor, relaxation energy, temperature dependence; or from one effective mode.",
       "inputs": ["The JSON summary of huang_rhys (S_modes, hbar_omega_modes_eV, ZPL_eV) from any code, or --S, --hw, --zpl for one effective mode."],
@@ -773,12 +782,15 @@
       "version_constraints": {},
       "import_safe": true,
       "json_output": true,
-      "changes": ["New in 2026-12-13 (stage C): completes the Delta-SCF/ZPL chain after huang_rhys."],
+      "changes": [
+        "New in 2026-12-13 (stage C): completes the Delta-SCF/ZPL chain after huang_rhys.",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
+      ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_lineshape.py"], "checks": "One mode at T = 0: replica weights equal exp(-S) S^n/n! within 1e-3; at 300 K they equal exp(-S(2nb+1)) ((nb+1)/nb)^(n/2) I_n(2S sqrt(nb(nb+1))); first moment E_ZPL - sum S_k hw_k within 1e-4 eV; Debye-Waller factor exp(-sum S_k(2n_k+1)); two modes give the convolution of the one-mode spectra; absorption mirrors emission; the tool reads a huang_rhys summary.", "not_covered": "No measured spectrum and no real defect calculation here (the chain needs Delta-SCF and phonon runs)."},
       "former_paths": [],
       "module": "compmattools.tools.pl_lineshape",
-      "per_code_scripts": {"vasp": "vasp/lineshape.py", "qe": "qe/lineshape.py", "siesta": "siesta/lineshape.py", "orca": "orca/lineshape.py", "gaussian": "gaussian/lineshape.py"},
+      "per_code_scripts": {"vasp": "vasp/lineshape.py", "qe": "qe/lineshape.py", "siesta": "siesta/lineshape.py", "orca": "orca/lineshape.py", "gaussian": "gaussian/lineshape.py", "cp2k": "cp2k/lineshape.py", "fhi-aims": "fhi-aims/lineshape.py", "abinit": "abinit/lineshape.py", "castep": "castep/lineshape.py", "dmol3": "dmol3/lineshape.py"},
       "not_available": {},
       "superseded_by": null
     },
@@ -892,7 +904,7 @@
       "id": "freysoldt_nv",
       "path": "compmattools/tools/freysoldt.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "CP2K"],
       "category": "defects",
       "purpose": "Charge-transition level eps(0/q) of a point defect with the Freysoldt (FNV) finite-size correction, for VASP, QE and SIESTA: pymatgen-analysis-defects on LOCPOT or cube potentials (any code), or doped on VASP directories (the original NV workflow). Reports the electrostatic and alignment terms per axis and an alignment figure.",
       "inputs": ["--bulk, --neutral, --charged: directories with vasprun.xml; the bulk and charged ones also with LOCPOT.", "--dielectric: static dielectric constant (required; the original used 5.7 for diamond)."],
@@ -918,14 +930,15 @@
         "doped is imported and patched only when the calculation runs, not at import.",
         "Figure saved as PDF and PNG (was PNG only).",
         "The doped correction plot is drawn under the shared style and saved with caveats (--style editorial|modern).",
-        "Any-code engine through pymatgen-analysis-defects (installed in the test venv with the PI's approval, 2026-12-01): potentials from VASP LOCPOT or cube files (QE pp.x, SIESTA) with a stated unit and sign, energies from any periodic code, bulk VBM from its eigenvalues, general charge q; alignment figure with the three axes."
+        "Any-code engine through pymatgen-analysis-defects (installed in the test venv with the PI's approval, 2026-12-01): potentials from VASP LOCPOT or cube files (QE pp.x, SIESTA) with a stated unit and sign, energies from any periodic code, bulk VBM from its eigenvalues, general charge q; alignment figure with the three axes.",
+        "2026-12-13: per-code scripts for CP2K (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_freysoldt.py", "tests/test_realdata.py::test_freysoldt_qe_cube_sign_and_units_against_vasp", "tests/test_realdata.py::test_freysoldt_supercell_scaling_of_boron_in_silicon"], "checks": "FNV electrostatic term of a point charge in cubic cells (L = 8, 12 A) equals minus pymatgen's Ewald energy within 0.1 % and scales as q^2/eps; a defect potential equal to the model potential gives zero alignment; a constant 0.05 eV offset is recovered as the alignment; cube unit and sign conversion. Real files: B_Si^- in the same 8-atom Si cell, VASP LOCPOT vs QE pp.x cube (plot_num = 11, Ry): electrostatic term equal to 1e-6 eV; with potential sign +1 the QE alignment (0.683 eV) agrees with VASP (0.777 eV), sign -1 gives the opposite sign. So pp.x writes the potential energy of an electron, like LOCPOT. Supercell scaling, B_Si^- in Si (VASP 6.4.3, 8/64/216 atoms, unrelaxed): the electrostatic term scales as 1/L (2e-4); from 64 to 216 atoms eps(0/-) moves 0.101 eV uncorrected and 0.017 eV corrected (0.121 -> 0.104 eV above the VBM).", "not_covered": "No real defect calculation of any code; the energy and VBM readers are those of compmattools.io (checked separately). The doped engine is not tested (doped does not import in either environment). Real-data tests run only with COMPMATTOOLS_VALIDATION_DATA pointing at the PI's validation runs (QE 7.4.1 and VASP 6.4.3 on setonix, SIESTA 5.4.2 on gadi, 2026-12-02); the data are not in the repository."},
       "former_paths": ["VASPtools/freysoldt_correction.py"],
       "module": "compmattools.tools.freysoldt",
-      "per_code_scripts": {"vasp": "vasp/freysoldt.py", "qe": "qe/freysoldt.py", "siesta": "siesta/freysoldt.py"},
-      "not_available": {"orca": "molecular code: no periodic images, so no finite-size correction", "gaussian": "molecular code: no periodic images, so no finite-size correction"},
+      "per_code_scripts": {"vasp": "vasp/freysoldt.py", "qe": "qe/freysoldt.py", "siesta": "siesta/freysoldt.py", "cp2k": "cp2k/freysoldt.py"},
+      "not_available": {"orca": "molecular code: no periodic images, so no finite-size correction", "gaussian": "molecular code: no periodic images, so no finite-size correction", "fhi-aims": "no electrostatic-potential file of this code checked yet", "abinit": "no electrostatic-potential file of this code checked yet", "castep": "no electrostatic-potential file of this code checked yet", "dmol3": "no electrostatic-potential file of this code checked yet"},
       "superseded_by": null
     },
     {
@@ -956,14 +969,14 @@
       "former_paths": [],
       "module": "compmattools.tools.efnv",
       "per_code_scripts": {"vasp": "vasp/efnv.py"},
-      "not_available": {"qe": "pw.x does not print atomic-site potentials; use freysoldt.py (planar averages of pp.x cubes)", "siesta": "SIESTA does not print atomic-site potentials; use freysoldt.py (planar averages of cubes)", "orca": "molecular code: no periodic images, so no finite-size correction", "gaussian": "molecular code: no periodic images, so no finite-size correction"},
+      "not_available": {"qe": "pw.x does not print atomic-site potentials; use freysoldt.py (planar averages of pp.x cubes)", "siesta": "SIESTA does not print atomic-site potentials; use freysoldt.py (planar averages of cubes)", "orca": "molecular code: no periodic images, so no finite-size correction", "gaussian": "molecular code: no periodic images, so no finite-size correction", "cp2k": "atomic-site potentials of this code are not read; use freysoldt.py where available", "fhi-aims": "atomic-site potentials of this code are not read; use freysoldt.py where available", "abinit": "atomic-site potentials of this code are not read; use freysoldt.py where available", "castep": "atomic-site potentials of this code are not read; use freysoldt.py where available", "dmol3": "atomic-site potentials of this code are not read; use freysoldt.py where available"},
       "superseded_by": null
     },
     {
       "id": "charged_defect_2d",
       "path": "compmattools/tools/charged_defect_2d.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "CP2K"],
       "category": "defects",
       "purpose": "Finite-size correction of a charged defect in a slab or 2D material: Gaussian model charge in an anisotropic dielectric profile, periodic energy in Fourier space and isolated energy computed directly (not extrapolated), alignment with the in-plane averaged DFT potential.",
       "inputs": ["Pristine and charged-defect potentials (VASP LOCPOT or cube with unit and sign), charge, slab dielectric constants (or cell-averaged ones with the effective thickness), thickness, optional defect position and alignment window."],
@@ -984,21 +997,22 @@
       "json_output": true,
       "changes": [
         "New in 2026-12-13 (stage C).",
-        "2026-12-13: --eps-cell-c (height of the cell in which cell-averaged constants were computed): they were converted with the height of the analysed cell, wrong when they come from another cell (found on the hBN test)."
+        "2026-12-13: --eps-cell-c (height of the cell in which cell-averaged constants were computed): they were converted with the height of the analysed cell, wrong when they come from another cell (found on the hBN test).",
+        "2026-12-13: per-code scripts for CP2K (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": null,
       "former_paths": [],
       "module": "compmattools.tools.charged_defect_2d",
-      "per_code_scripts": {"vasp": "vasp/defect_2d.py", "qe": "qe/defect_2d.py", "siesta": "siesta/defect_2d.py"},
-      "not_available": {"orca": "molecular code: no periodic images, so no finite-size correction", "gaussian": "molecular code: no periodic images, so no finite-size correction"},
+      "per_code_scripts": {"vasp": "vasp/defect_2d.py", "qe": "qe/defect_2d.py", "siesta": "siesta/defect_2d.py", "cp2k": "cp2k/defect_2d.py"},
+      "not_available": {"orca": "molecular code: no periodic images, so no finite-size correction", "gaussian": "molecular code: no periodic images, so no finite-size correction", "fhi-aims": "no electrostatic-potential file of this code checked yet", "abinit": "no electrostatic-potential file of this code checked yet", "castep": "no electrostatic-potential file of this code checked yet", "dmol3": "no electrostatic-potential file of this code checked yet"},
       "superseded_by": null
     },
     {
       "id": "bilayer_info",
       "path": "compmattools/tools/bilayer_info.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "structure-analysis",
       "purpose": "From a relaxed bilayer CONTCAR: vacuum thickness, double-layer thickness, and interlayer distance from k-means (k = 2) clustering of the z coordinates.",
       "inputs": ["CONTCAR (default ./CONTCAR) in Direct coordinates."],
@@ -1018,13 +1032,14 @@
       "json_output": false,
       "changes": [
         "File name and wrap threshold are arguments.",
-        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz)."
+        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz).",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_bilayer_info_graphene_ab"], "checks": "AB graphene bilayer, layers 3.35 A apart in a 25 A cell: interlayer 3.35, thickness 3.35, vacuum 21.65 A.", "not_covered": "Bilayers of thick layers (the interlayer distance is between cluster centres, as documented). The test runs only where scikit-learn is installed (extra [ml]; not in CI)."},
       "former_paths": ["VASPtools/get_bilayer_info.py"],
       "module": "compmattools.tools.bilayer_info",
-      "per_code_scripts": {"vasp": "vasp/bilayer_info.py", "qe": "qe/bilayer_info.py", "siesta": "siesta/bilayer_info.py"},
+      "per_code_scripts": {"vasp": "vasp/bilayer_info.py", "qe": "qe/bilayer_info.py", "siesta": "siesta/bilayer_info.py", "cp2k": "cp2k/bilayer_info.py", "fhi-aims": "fhi-aims/bilayer_info.py", "abinit": "abinit/bilayer_info.py", "castep": "castep/bilayer_info.py", "dmol3": "dmol3/bilayer_info.py"},
       "not_available": {"orca": "molecular code: no periodic cell", "gaussian": "molecular code: no periodic cell"},
       "superseded_by": null
     },
@@ -1065,7 +1080,7 @@
       "id": "phonopy_thermal_compare",
       "path": "compmattools/tools/thermal_properties.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K", "FHI-aims", "ABINIT", "CASTEP"],
       "category": "phonons",
       "purpose": "Compare Phonopy thermal properties (free energy, entropy, heat capacity, energy versus temperature) of several phases in one 2x2 figure; optionally report the values at chosen temperatures.",
       "inputs": ["One directory per phase, each with thermal_properties.yaml from phonopy -t.", "--labels: one label per directory."],
@@ -1089,14 +1104,15 @@
         "Default output stem is phonopy_thermal_properties (was phonopy_style_thermal_properties_5phases).",
         "A missing or unreadable file is reported in the JSON summary, as well as printed.",
         "2x2 panel in the shared style with panel labels (a)-(d) and one dash pattern per phase. Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.",
-        "Molecular mode: ORCA or Gaussian frequency outputs give the program's thermochemistry (ZPE, H - E_el, TS, G - E_el) as a table, JSON and bar chart."
+        "Molecular mode: ORCA or Gaussian frequency outputs give the program's thermochemistry (ZPE, H - E_el, TS, G - E_el) as a table, JSON and bar chart.",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_phonopy_thermal_properties_of_an_einstein_solid", "tests/test_crosscode.py::test_thermochemistry_gaussian_vs_orca"], "checks": "Einstein solid through phonopy (one atom, on-site force constants): Cv, S, F, E at 300 K equal the closed form to 1e-4; a temperature off the grid is reported as null. Molecular mode: Gaussian vs ORCA thermochemistry.", "not_covered": "The phonopy test runs only where phonopy is installed (not in CI)."},
       "former_paths": ["VASPtools/multiple_phonopy.py"],
       "module": "compmattools.tools.thermal_properties",
-      "per_code_scripts": {"vasp": "vasp/thermochemistry.py", "qe": "qe/thermochemistry.py", "siesta": "siesta/thermochemistry.py", "orca": "orca/thermochemistry.py", "gaussian": "gaussian/thermochemistry.py"},
-      "not_available": {},
+      "per_code_scripts": {"vasp": "vasp/thermochemistry.py", "qe": "qe/thermochemistry.py", "siesta": "siesta/thermochemistry.py", "orca": "orca/thermochemistry.py", "gaussian": "gaussian/thermochemistry.py", "cp2k": "cp2k/thermochemistry.py", "fhi-aims": "fhi-aims/thermochemistry.py", "abinit": "abinit/thermochemistry.py", "castep": "castep/thermochemistry.py"},
+      "not_available": {"dmol3": "phonopy has no DMol3 interface, and DMol3's own thermochemistry (.outmol) is not parsed"},
       "superseded_by": null
     },
     {
@@ -1335,7 +1351,7 @@
       "id": "bond_angle_histograms",
       "path": "compmattools/tools/bond_histograms.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "structure-analysis",
       "purpose": "Gaussian-broadened histograms of interatomic distances per element pair (bond-length histograms, not a normalised g(r)) and, optionally, of ligand-centre-ligand bond angles, from a POSCAR/CONTCAR.",
       "inputs": ["Structure file readable by pymatgen (default CONTCAR.txt, as in the original)."],
@@ -1361,13 +1377,14 @@
         "Figures are saved (PDF and PNG) instead of only shown; --show opens them; --no-plot skips them.",
         "Options for all parameters that were hard-coded (sigma, ranges, species, cutoff).",
         "Shared style; axes in Angstrom and degrees with the histogram units stated (pairs per Angstrom, angles per degree). Figures use the shared style (compmattools/style.py): --style editorial|modern|both, PDF + PNG, <stem>.caveats.txt and provenance per file.",
-        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz)."
+        "Reads any structure file the library reads (POSCAR/CONTCAR, QE pw.x input/output, SIESTA .XV/.STRUCT_OUT, ORCA and Gaussian output, CIF, xyz).",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_bond_histogram_first_shell", "tests/test_benchmarks.py::test_bond_angle_tetrahedral"], "checks": "Simple cubic and diamond: first-shell pair counts N z / 2 and peak positions at the nearest-neighbour distance; diamond C-C-C angle arccos(-1/3) with 6 angles per atom.", "not_covered": "Perfect crystals only."},
       "former_paths": ["VASPtools/radial_distr_funct.py"],
       "module": "compmattools.tools.bond_histograms",
-      "per_code_scripts": {"vasp": "vasp/bond_histograms.py", "qe": "qe/bond_histograms.py", "siesta": "siesta/bond_histograms.py", "orca": "orca/bond_histograms.py", "gaussian": "gaussian/bond_histograms.py"},
+      "per_code_scripts": {"vasp": "vasp/bond_histograms.py", "qe": "qe/bond_histograms.py", "siesta": "siesta/bond_histograms.py", "orca": "orca/bond_histograms.py", "gaussian": "gaussian/bond_histograms.py", "cp2k": "cp2k/bond_histograms.py", "fhi-aims": "fhi-aims/bond_histograms.py", "abinit": "abinit/bond_histograms.py", "castep": "castep/bond_histograms.py", "dmol3": "dmol3/bond_histograms.py"},
       "not_available": {},
       "superseded_by": null
     },
@@ -1375,7 +1392,7 @@
       "id": "electronic_gap",
       "path": "compmattools/tools/electronic_gap.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "electronic-structure",
       "purpose": "Band gap (periodic codes) or HOMO-LUMO gap (molecular codes) from any supported output, per spin and overall, with the smallest direct gap on the sampled k-points. One call can mix files from different codes.",
       "inputs": ["VASP vasprun.xml, OUTCAR or EIGENVAL; QE pw.x output; SIESTA <label>.EIG (+ <label>.KP); ORCA output; Gaussian 16 log. Code detected from the file or set with --code."],
@@ -1396,13 +1413,14 @@
       "changes": [
         "--recursive DIR collects every output of --code below DIR and --csv writes one row per file (the role of the legacy BandGap_collect_save.py, now for all codes).",
         "2026-12-02 (real outputs of QE, SIESTA and VASP): the QE reader handles calculation = 'bands' outputs (no Fermi level printed): the lowest N_el/2 bands are occupied, for spin-unpolarised runs with an even electron count; otherwise it stops with a message.",
-        "2026-12-13 (adapter registry): reads every code with an eigenvalue adapter (FHI-aims, GPAW, cclib codes) and prints the reader's warnings under each result (e.g. an FHI-aims output that prints only the first k-point, where the gap is that of k-point 1: 1.13 instead of the printed 0.89 eV in ASE's Si relax.out)."
+        "2026-12-13 (adapter registry): reads every code with an eigenvalue adapter (FHI-aims, GPAW, cclib codes) and prints the reader's warnings under each result (e.g. an FHI-aims output that prints only the first k-point, where the gap is that of k-point 1: 1.13 instead of the printed 0.89 eV in ASE's Si relax.out).",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_benchmarks.py::test_band_gap_from_two_band_model", "tests/test_benchmarks.py::test_electronic_gap_cli_json", "tests/test_io.py", "tests/test_fixtures.py", "tests/test_realdata.py::test_siesta_bands_and_eig_agree"], "checks": "Band edges and direct/indirect gaps of an analytic two-band model; on ASE's real VASP test file the gap equals pymatgen's independent get_band_gap. ORCA and Gaussian occupied-orbital counts equal the electron counts the programs print; QE k-points, weights and E_F as printed; VASP line-mode and spin-polarised gaps equal pymatgen's. Real files: SIESTA .EIG edges equal the .bands VBM and E_F.", "not_covered": "Molecular gaps are orbital gaps of the method in the file; no comparison with experiment. QE metals and SIESTA files with .KP weights not tested. Real-data tests run only with COMPMATTOOLS_VALIDATION_DATA pointing at the PI's validation runs (QE 7.4.1 and VASP 6.4.3 on setonix, SIESTA 5.4.2 on gadi, 2026-12-02); the data are not in the repository."},
       "former_paths": ["multicode/electronic_gap.py"],
       "module": "compmattools.tools.electronic_gap",
-      "per_code_scripts": {"vasp": "vasp/gap.py", "qe": "qe/gap.py", "siesta": "siesta/gap.py", "orca": "orca/gap.py", "gaussian": "gaussian/gap.py"},
+      "per_code_scripts": {"vasp": "vasp/gap.py", "qe": "qe/gap.py", "siesta": "siesta/gap.py", "orca": "orca/gap.py", "gaussian": "gaussian/gap.py", "cp2k": "cp2k/gap.py", "fhi-aims": "fhi-aims/gap.py", "abinit": "abinit/gap.py", "castep": "castep/gap.py", "dmol3": "dmol3/gap.py"},
       "not_available": {},
       "superseded_by": null
     },
@@ -1410,7 +1428,7 @@
       "id": "dos_plot",
       "path": "compmattools/tools/dos_plot.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "electronic-structure",
       "purpose": "Density of states for any supported code: total DOS from the eigenvalues (Gaussian broadening, k-point weights), with projected DOS where the code writes it (VASP vasprun.xml, QE projwfc.x files, SIESTA .PDOS). Gap shaded and labelled. For ORCA and Gaussian, the broadened orbital spectrum.",
       "inputs": ["Eigenvalue file (as for electronic_gap).", "Optional --pdos: vasprun.xml, a directory of QE *.pdos_atm#* files, or <label>.PDOS."],
@@ -1431,13 +1449,14 @@
       "json_output": true,
       "changes": [
         "--molecular-pdos: element-projected DOS for ORCA (Loewdin populations per MO) and Gaussian (SCPA from MO coefficients); --overlap: overlap integrals of every pair of projections per spin (the role of the legacy pDOS-StatesOverlap.py, now for all codes and both spins).",
-        "2026-12-02 (real outputs of QE, SIESTA and VASP): bug fix: projected DOS units. QE projwfc.x and VASP count both spins in spin-unpolarised runs, SIESTA does not, and the library's total DOS is per spin: QE and VASP projections were drawn at twice the scale of the total. All readers now return states/eV per spin (QE and VASP unpolarised data divided by 2)."
+        "2026-12-02 (real outputs of QE, SIESTA and VASP): bug fix: projected DOS units. QE projwfc.x and VASP count both spins in spin-unpolarised runs, SIESTA does not, and the library's total DOS is per spin: QE and VASP projections were drawn at twice the scale of the total. All readers now return states/eV per spin (QE and VASP unpolarised data divided by 2).",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_dos_one_dimensional_chain_van_hove_free_value", "tests/test_analyses.py::test_dos_overlap_integral_of_two_gaussian_projections", "tests/test_realdata.py::test_qe_projected_dos_integrates_to_the_loewdin_charges", "tests/test_realdata.py::test_siesta_pdos_integrates_to_the_mulliken_populations", "tests/test_realdata.py::test_vasp_unpolarised_pdos_is_per_spin_and_matches_the_outcar_charges", "tests/test_realdata.py::test_vasp_lorbit_element_pdos_equals_doscar_columns"], "checks": "1D band -2t cos(ka): broadened DOS at E = 0 equals 1/(2 pi t) within 1e-3; automatic reference = VBM and gap 2 delta for the gapped chain; overlap integral of two Gaussian projections (QE projwfc layout) equals the closed form to 1e-6. Real files: projected DOS integrated to E_F (x 2 spins) equals the QE Loewdin charges, the SIESTA Mulliken populations and the VASP 'total charge' table; vasprun.xml projections equal the DOSCAR columns.", "not_covered": "Real projected-DOS files (VASP LORBIT, QE projwfc, SIESTA .PDOS) are not in the fixtures. Real-data tests run only with COMPMATTOOLS_VALIDATION_DATA pointing at the PI's validation runs (QE 7.4.1 and VASP 6.4.3 on setonix, SIESTA 5.4.2 on gadi, 2026-12-02); the data are not in the repository."},
       "former_paths": ["multicode/dos_plot.py"],
       "module": "compmattools.tools.dos_plot",
-      "per_code_scripts": {"vasp": "vasp/dos.py", "qe": "qe/dos.py", "siesta": "siesta/dos.py", "orca": "orca/dos.py", "gaussian": "gaussian/dos.py"},
+      "per_code_scripts": {"vasp": "vasp/dos.py", "qe": "qe/dos.py", "siesta": "siesta/dos.py", "orca": "orca/dos.py", "gaussian": "gaussian/dos.py", "cp2k": "cp2k/dos.py", "fhi-aims": "fhi-aims/dos.py", "abinit": "abinit/dos.py", "castep": "castep/dos.py", "dmol3": "dmol3/dos.py"},
       "not_available": {},
       "superseded_by": null
     },
@@ -1445,7 +1464,7 @@
       "id": "band_structure",
       "path": "compmattools/tools/band_structure.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ABINIT", "CASTEP"],
       "category": "electronic-structure",
       "purpose": "Band structure along a k-path for VASP, QE or SIESTA, with the gap shaded, VBM/CBM marked and the gap value and type (direct/indirect) printed; optional DOS side panel from any eigenvalue file on the same reference.",
       "inputs": ["VASP line-mode vasprun.xml (+ KPOINTS for labels); QE pw.x 'bands' output (labels via --labels/--label-index); SIESTA <label>.bands (BandLines).", "Optional --dos: eigenvalue file of the same system."],
@@ -1467,21 +1486,22 @@
       "json_output": true,
       "changes": [
         "--overlay: several band files of the same path, each aligned at its own VBM, with gaps in the legend (the role of the legacy BandStructuresPlotOverlap.py, now for VASP, QE and SIESTA).",
-        "2026-12-02 (real outputs of QE, SIESTA and VASP): bug fixes. (1) With --no-plot the JSON had no gap, VBM or CBM (they were computed only while drawing); now plotting.band_info computes them without a figure. (2) The QE reader failed on calculation = 'bands' outputs, which print no Fermi level; the lowest N_el/2 bands are now taken as occupied (spin-unpolarised insulator, stated in the caveats). (3) The gap label is placed away from the VBM and CBM markers."
+        "2026-12-02 (real outputs of QE, SIESTA and VASP): bug fixes. (1) With --no-plot the JSON had no gap, VBM or CBM (they were computed only while drawing); now plotting.band_info computes them without a figure. (2) The QE reader failed on calculation = 'bands' outputs, which print no Fermi level; the lowest N_el/2 bands are now taken as occupied (spin-unpolarised insulator, stated in the caveats). (3) The gap label is placed away from the VBM and CBM markers.",
+        "2026-12-13: per-code scripts for ABINIT, CASTEP (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_band_structure_ionic_chain_gap_and_edges", "tests/test_fixtures.py", "tests/test_realdata.py::test_qe_bands_run_gap_and_edges", "tests/test_realdata.py::test_siesta_bands_and_eig_agree"], "checks": "Two-band ionic chain E = +-sqrt(delta^2 + 4t^2 cos^2(ka/2)) as a SIESTA .bands file: gap 2 delta, direct, VBM/CBM at +-delta, reference VBM, path labels. Real VASP Si band structure (pymatgen fixture): gap equals pymatgen's. Real files: QE Si bands run: gap, VBM at Gamma (= the scf highest occupied level) and CBM on Gamma-X equal an independent parse of the eigenvalues; SIESTA .bands and .EIG give the same E_F and VBM.", "not_covered": "QE band paths are not checked on a real band-structure run (only an SCF output exists here). Real-data tests run only with COMPMATTOOLS_VALIDATION_DATA pointing at the PI's validation runs (QE 7.4.1 and VASP 6.4.3 on setonix, SIESTA 5.4.2 on gadi, 2026-12-02); the data are not in the repository."},
       "former_paths": ["multicode/band_structure.py"],
       "module": "compmattools.tools.band_structure",
-      "per_code_scripts": {"vasp": "vasp/bands.py", "qe": "qe/bands.py", "siesta": "siesta/bands.py"},
-      "not_available": {"orca": "molecular code: no k-points, so no band structure; use levels.py", "gaussian": "molecular code: no k-points, so no band structure; use levels.py"},
+      "per_code_scripts": {"vasp": "vasp/bands.py", "qe": "qe/bands.py", "siesta": "siesta/bands.py", "abinit": "abinit/bands.py", "castep": "castep/bands.py"},
+      "not_available": {"orca": "molecular code: no k-points, so no band structure; use levels.py", "gaussian": "molecular code: no k-points, so no band structure; use levels.py", "cp2k": "k-point band-structure runs of CP2K are not parsed yet", "fhi-aims": "the band*.out files of FHI-aims are not parsed yet", "dmol3": "DMol3 band-structure files are not parsed yet"},
       "superseded_by": null
     },
     {
       "id": "energy_levels",
       "path": "compmattools/tools/energy_levels.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K", "FHI-aims", "ABINIT", "CASTEP", "DMol3"],
       "category": "electronic-structure",
       "purpose": "Kohn-Sham / molecular-orbital level diagram near the gap at one k-point, per spin, for any supported code: thick bars occupied, thin bars empty, degenerate levels side by side (xN), energies relative to the HOMO, E_F or a given value.",
       "inputs": ["Eigenvalue file (as for electronic_gap)."],
@@ -1502,13 +1522,14 @@
       "json_output": true,
       "changes": [
         "--reference bulk-VBM: levels relative to the bulk-like VBM of a spin-polarised defect supercell (the role of the legacy plot_defect_levels.py, now for VASP, QE and SIESTA). The criterion pairs bands by index across spins, so it suits non-magnetic hosts.",
-        "2026-12-13 (adapter registry): --emin (default -30 eV below the reference) leaves out core states, so all-electron codes (FHI-aims; ORCA/Gaussian cores) do not take the place of valence levels; the cut is stated in the caveats. Reads every code with an eigenvalue adapter (compmattools formats), including FHI-aims, GPAW and the cclib codes."
+        "2026-12-13 (adapter registry): --emin (default -30 eV below the reference) leaves out core states, so all-electron codes (FHI-aims; ORCA/Gaussian cores) do not take the place of valence levels; the cut is stated in the caveats. Reads every code with an eigenvalue adapter (compmattools formats), including FHI-aims, GPAW and the cclib codes.",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, ABINIT, CASTEP, DMol3 (readers in compmattools/adapters; status per reader in the README formats table)"
       ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_analyses.py::test_energy_levels_huckel_benzene_degeneracies", "tests/test_analyses.py::test_energy_levels_bulk_vbm_reference_on_a_model_defect"], "checks": "Hueckel benzene: groups at -|b|, 0, 2|b|, 3|b| from the HOMO with degeneracies 1, 2, 2, 1 and gap 2|b|; model spin-polarised defect: --reference bulk-VBM returns the host VBM and the in-gap e and a1 groups.", "not_covered": "Synthetic eigenvalues only (VASP EIGENVAL layout); real-file reading is tested in test_fixtures."},
       "former_paths": ["multicode/energy_levels.py"],
       "module": "compmattools.tools.energy_levels",
-      "per_code_scripts": {"vasp": "vasp/levels.py", "qe": "qe/levels.py", "siesta": "siesta/levels.py", "orca": "orca/levels.py", "gaussian": "gaussian/levels.py"},
+      "per_code_scripts": {"vasp": "vasp/levels.py", "qe": "qe/levels.py", "siesta": "siesta/levels.py", "orca": "orca/levels.py", "gaussian": "gaussian/levels.py", "cp2k": "cp2k/levels.py", "fhi-aims": "fhi-aims/levels.py", "abinit": "abinit/levels.py", "castep": "castep/levels.py", "dmol3": "dmol3/levels.py"},
       "not_available": {},
       "superseded_by": null
     },
@@ -1544,14 +1565,14 @@
       "former_paths": ["multicode/vibrational_spectrum.py"],
       "module": "compmattools.tools.vibrational_spectrum",
       "per_code_scripts": {"vasp": "vasp/vibrations.py", "qe": "qe/vibrations.py", "orca": "orca/vibrations.py", "gaussian": "gaussian/vibrations.py"},
-      "not_available": {"siesta": "SIESTA's vibra writes frequencies and modes but no IR intensities; no reader here"},
+      "not_available": {"siesta": "SIESTA's vibra writes frequencies and modes but no IR intensities; no reader here", "cp2k": "no vibrational (frequency and IR) reader for this code yet", "fhi-aims": "no vibrational (frequency and IR) reader for this code yet", "abinit": "no vibrational (frequency and IR) reader for this code yet", "castep": "no vibrational (frequency and IR) reader for this code yet", "dmol3": "no vibrational (frequency and IR) reader for this code yet"},
       "superseded_by": null
     },
     {
       "id": "vacf_from_md",
       "path": "compmattools/tools/vacf_from_md.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "CP2K", "FHI-aims", "CASTEP"],
       "category": "molecular-dynamics",
       "purpose": "Velocity autocorrelation and mean-square displacement from an MD trajectory of VASP, QE, SIESTA or ORCA; diffusion coefficient by Green-Kubo (plateau of the running integral) and by Einstein (MSD fit), each with a block standard error, and a three-panel figure.",
       "inputs": ["MD trajectory; --timestep (fs); --cell-from for xyz trajectories."],
@@ -1572,13 +1593,16 @@
       "version_constraints": {},
       "import_safe": true,
       "json_output": true,
-      "changes": ["2026-12-02: Green-Kubo plateau (mean of the running integral over --plateau-window) with a drift check, Einstein D from a linear MSD fit (--fit-window) with a linearity check, standard errors over --blocks contiguous blocks (default 5), noise-aware flags (indicator above tolerance AND above two block standard errors), MSD file, three-panel figure. The old JSON key D_running_integral_cm2_s is kept. Numerics in compmattools/transport.py."],
+      "changes": [
+        "2026-12-02: Green-Kubo plateau (mean of the running integral over --plateau-window) with a drift check, Einstein D from a linear MSD fit (--fit-window) with a linearity check, standard errors over --blocks contiguous blocks (default 5), noise-aware flags (indicator above tolerance AND above two block standard errors), MSD file, three-panel figure. The old JSON key D_running_integral_cm2_s is kept. Numerics in compmattools/transport.py.",
+        "2026-12-13: per-code scripts for CP2K, FHI-aims, CASTEP (readers in compmattools/adapters; status per reader in the README formats table)"
+      ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_crosscode.py::test_vacf_from_trajectory_ballistic", "tests/test_crosscode.py::test_vacf_to_diffusion_ornstein_uhlenbeck", "tests/test_transport.py", "tests/test_realdata.py::test_siesta_md_velocities_reproduce_the_reported_temperature", "tests/test_realdata.py::test_vasp_md_velocities_reproduce_the_reported_temperature"], "checks": "Ornstein-Uhlenbeck process (D = C0/g exact): FFT MSD equals the direct sum; Einstein fit on the exact MSD returns D and the intercept -6D/g; the running integral reaches D; over 20 independent runs (lag range 15 tau) the block standard errors describe the scatter (|z| < 2 in at least 14/20, no bias, no false flags); with a 6-tau lag range the Einstein bias is flagged in at least 14/20; end to end through an extxyz trajectory. Real files: Si8 MD of SIESTA (.ANI) and VASP (XDATCAR): <v^2> from finite differences equals the program's temperature with N_f = 3N - 3 within 1 % (ratios 0.9991 and 1.0001; with 3N they would be 0.874).", "not_covered": "No real MD trajectory of any code; finite-difference and unwrapping errors are not separated from sampling error. Real-data tests run only with COMPMATTOOLS_VALIDATION_DATA pointing at the PI's validation runs (QE 7.4.1 and VASP 6.4.3 on setonix, SIESTA 5.4.2 on gadi, 2026-12-02); the data are not in the repository."},
       "former_paths": [],
       "module": "compmattools.tools.vacf_from_md",
-      "per_code_scripts": {"vasp": "vasp/vacf.py", "qe": "qe/vacf.py", "siesta": "siesta/vacf.py", "orca": "orca/vacf.py"},
-      "not_available": {"gaussian": "no reader for Gaussian ADMP/BOMD trajectories (ASE has none)"},
+      "per_code_scripts": {"vasp": "vasp/vacf.py", "qe": "qe/vacf.py", "siesta": "siesta/vacf.py", "orca": "orca/vacf.py", "cp2k": "cp2k/vacf.py", "fhi-aims": "fhi-aims/vacf.py", "castep": "castep/vacf.py"},
+      "not_available": {"gaussian": "no reader for Gaussian ADMP/BOMD trajectories (ASE has none)", "abinit": "ABINIT MD trajectories (_HIST.nc) are not read yet", "dmol3": "DMol3 MD trajectories are not read yet"},
       "superseded_by": null
     },
     {
@@ -1609,14 +1633,14 @@
       "former_paths": [],
       "module": "compmattools.tools.orbital_cubes",
       "per_code_scripts": {"vasp": "vasp/orbitals.py", "qe": "qe/orbitals.py", "siesta": "siesta/orbitals.py", "orca": "orca/orbitals.py", "gaussian": "gaussian/orbitals.py"},
-      "not_available": {},
+      "not_available": {"cp2k": "no post-processor input is written for this code yet", "fhi-aims": "no post-processor input is written for this code yet", "abinit": "no post-processor input is written for this code yet", "castep": "no post-processor input is written for this code yet", "dmol3": "no post-processor input is written for this code yet"},
       "superseded_by": null
     },
     {
       "id": "run_timings",
       "path": "compmattools/tools/run_timings.py",
       "language": "python",
-      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16"],
+      "codes": ["VASP", "QuantumESPRESSO", "SIESTA", "ORCA", "Gaussian16", "CP2K", "ABINIT", "CASTEP"],
       "category": "hpc-benchmarking",
       "purpose": "Total wall time and core count of runs of any code (VASP, QE, SIESTA, ORCA, Gaussian), written as a CSV that the HPC speed-up scripts read.",
       "inputs": ["Finished outputs of any code; --nodes per run; --cores to override."],
@@ -1634,13 +1658,16 @@
       "version_constraints": {},
       "import_safe": true,
       "json_output": true,
-      "changes": ["2026-12-02 (real outputs of QE, SIESTA and VASP): SIESTA 5 writes the total wall time to <label>.times ('Total elapsed wall-clock time'); the tool now reads it (SystemLabel from the .out). SIESTA 4 outputs are read as before."],
+      "changes": [
+        "2026-12-02 (real outputs of QE, SIESTA and VASP): SIESTA 5 writes the total wall time to <label>.times ('Total elapsed wall-clock time'); the tool now reads it (SystemLabel from the .out). SIESTA 4 outputs are read as before.",
+        "2026-12-13: per-code scripts for CP2K, ABINIT, CASTEP (readers in compmattools/adapters; status per reader in the README formats table)"
+      ],
       "wrappers": [],
       "validation": {"kind": "validation (nothing fitted)", "tests": ["tests/test_crosscode.py::test_run_timings_on_real_outputs", "tests/test_realdata.py::test_siesta5_timings_from_the_times_file"], "checks": "Real Gaussian 16, ORCA 6 and QE outputs: the wall times equal those printed in the files (2.1 s, 7.985 s, 3.35 s) and the Gaussian core count is 1. Real files: SIESTA 5.4.2: wall time from the .times file and the process count.", "not_covered": "VASP timing lines are checked only through the real-data runs. Real-data tests run only with COMPMATTOOLS_VALIDATION_DATA pointing at the PI's validation runs (QE 7.4.1 and VASP 6.4.3 on setonix, SIESTA 5.4.2 on gadi, 2026-12-02); the data are not in the repository."},
       "former_paths": [],
       "module": "compmattools.tools.run_timings",
-      "per_code_scripts": {"vasp": "vasp/timings.py", "qe": "qe/timings.py", "siesta": "siesta/timings.py", "orca": "orca/timings.py", "gaussian": "gaussian/timings.py"},
-      "not_available": {},
+      "per_code_scripts": {"vasp": "vasp/timings.py", "qe": "qe/timings.py", "siesta": "siesta/timings.py", "orca": "orca/timings.py", "gaussian": "gaussian/timings.py", "cp2k": "cp2k/timings.py", "abinit": "abinit/timings.py", "castep": "castep/timings.py"},
+      "not_available": {"fhi-aims": "no output with the timing lines was available to check a reader", "dmol3": "no output with the timing lines was available to check a reader"},
       "superseded_by": null
     }
   ]

@@ -1,15 +1,15 @@
 """Charge transition level eps(0/q) of a defect with the Freysoldt (FNV) finite-size correction,
-for VASP, Quantum ESPRESSO and SIESTA.
+for VASP, Quantum ESPRESSO, SIESTA and CP2K.
 
 Any code (engine pymatgen-analysis-defects):
 
     python freysoldt.py --bulk-out BULK_OUT --neutral-out Q0_OUT --charged-out Q_OUT \
         --bulk-pot BULK_POT --charged-pot Q_POT --charge -1 --dielectric 5.7 [--potential-unit Ry]
 
-  *_OUT: outputs with the total energy (VASP vasprun.xml/OUTCAR, QE pw.x output, SIESTA .out);
+  *_OUT: outputs with the total energy (VASP vasprun.xml/OUTCAR, QE pw.x output, SIESTA .out, CP2K output);
   the bulk VBM is read from --vbm-from (default: BULK_OUT).
   *_POT: electrostatic potential on the grid: VASP LOCPOT, or a cube file (QE pp.x plot_num = 11,
-  SIESTA VH via grid2cube). Cube potentials need --potential-unit (eV, Ry or Ha) and must be the
+  SIESTA VH via grid2cube, CP2K V_HARTREE_CUBE: --potential-unit Ha, sign +1). Cube potentials need --potential-unit (eV, Ry or Ha) and must be the
   potential energy of an electron (the sign convention of VASP's LOCPOT); --potential-sign -1 flips it.
 
 VASP with doped (the original NV workflow):
@@ -168,11 +168,10 @@ def planar_averages(path, unit=None, sign=1.0):
     if p.suffix.lower() in (".cube", ".cub"):
         if unit not in ("eV", "Ry", "Ha"):
             raise ValueError(f"{path}: give --potential-unit (eV, Ry or Ha) for cube potentials")
-        from ase.io.cube import read_cube_data
-
+        from ..io import read_cube
         from ..structures import to_pymatgen
 
-        data, atoms = read_cube_data(str(p))
+        data, atoms = read_cube(p)
         data = np.asarray(data) * {"eV": 1.0, "Ry": RY_EV, "Ha": HA_EV}[unit] * sign
         lattice, structure = Lattice(atoms.cell), to_pymatgen(atoms)
     else:
@@ -192,6 +191,25 @@ def total_energy(path):
         from ase.io.siesta_output import OutputReader
 
         return OutputReader(prefix=Path(path).name[:-4], directory=Path(path).parent).read_energy()["energy"]
+    from .. import io
+
+    try:
+        code = io.detect_code(path)
+    except ValueError:
+        code = None
+    if code in ("cp2k", "abinit"):
+        import re
+
+        text = Path(path).read_text(errors="ignore")
+        if code == "cp2k":
+            m = re.findall(r"ENERGY\| Total FORCE_EVAL \( \w+ \) energy \[(?:hartree|a\.u\.)\]\s+([-\d.Ee+]+)", text)
+        else:  # ABINIT: etotal of the outvars echo (last dataset)
+            from ..adapters.abinit import _var, outvars
+
+            m = [_var(outvars(text), "etotal", None)[0]]
+        if not m:
+            raise ValueError(f"no total energy in {path}")
+        return float(m[-1]) * io.HARTREE_EV
     return read_structure(path).get_potential_energy()
 
 

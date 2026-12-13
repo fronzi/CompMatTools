@@ -429,8 +429,9 @@ def main(argv=None):
     p.add_argument("--no-rotate", action="store_true", help="do not rotate the substrate in the ZSL search")
     p.add_argument("--no-bilayer", action="store_true", help="do not write POSCAR_bilayer_check")
     p.add_argument("--log-picks-only", action="store_true", help="do not log every fallback candidate to the CSV")
-    p.add_argument("--out-code", choices=["vasp", "qe", "siesta", "cif", "xyz"],
-                   default=__import__("compmattools.io", fromlist=["x"]).default_code(("vasp", "qe", "siesta")) or "vasp",
+    p.add_argument("--out-code", choices=__import__("compmattools.structures", fromlist=["x"]).PERIODIC_WRITE_CODES,
+                   default=__import__("compmattools.io", fromlist=["x"]).default_code(
+                       __import__("compmattools.io", fromlist=["x"]).PERIODIC_CODES) or "vasp",
                    help="also write the supercells and the bilayer for this code (default vasp only)")
     a = p.parse_args(argv)
     for flag, name, typ, help_ in _OPTIONS:
@@ -446,7 +447,9 @@ def main(argv=None):
         from ase.io import read as _r
 
         from ..structures import write_structure
-        ext = {"qe": "pwi", "siesta": "fdf", "cif": "cif", "xyz": "xyz"}[a.out_code]
+        from ..structures import FILE_EXT
+
+        ext = FILE_EXT[a.out_code]
         for f in ("POSCAR_graphene_SC", "POSCAR_WO3_SC", "POSCAR_bilayer_check"):
             if Path(f).exists():
                 write_structure(_r(f, format="vasp"), f"{f}.{ext}", a.out_code)

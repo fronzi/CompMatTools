@@ -8,6 +8,10 @@ Reads the total wall time each program prints at the end of a run:
   SIESTA .out      'Elapsed wall time (sec) ='     cores: 'Running on N nodes in parallel'
   ORCA             'TOTAL RUN TIME: d days h hours m minutes s seconds ms msec'   cores: 'nprocs N' in the input echo
   Gaussian 16      last 'Elapsed time:' (d days h hours m minutes s seconds)       cores: 'Will use up to N processors'
+  CP2K             total of the 'CP2K' row of the timing report                    cores: MPI processes x threads (GLOBAL|)
+  ABINIT .abo      '+Overall time at end (sec) : cpu= ... wall='                   cores: 'mpi_nproc: N, omp_nthreads: M'
+  CASTEP .castep   'Total time = ... s'                                            cores: 'parallelised over N processes'
+FHI-aims and DMol3 are not read: no output with the timing lines was available to check them.
 The CSV has 'Number of CPUs', 'Number of Nodes' and the time column, so that
 hpc/speedup_efficiency_single_node.py can read it with --time-col.
 """
@@ -75,8 +79,12 @@ def run_timing(path, code=None):
             secs = int(d) * 86400 + int(h) * 3600 + int(mi) * 60 + float(s)
         c = re.search(r"Will use up to\s+(\d+)\s+processors", text)
         cores = int(c.group(1)) if c else None
+    elif code in ("cp2k", "abinit", "castep"):
+        from importlib import import_module
+
+        secs, cores = getattr(import_module(f"compmattools.adapters.{code}"), f"timing_{code}")(text)
     else:
-        raise ValueError(f"unknown code {code}")
+        raise ValueError(f"no wall-time reader for {code} (read: vasp, qe, siesta, orca, gaussian, cp2k, abinit, castep)")
     if secs is None:
         raise ValueError(f"no total wall time found in {path} ({code}); did the run finish?")
     return {"file": str(path), "code": code, "wall_time_s": secs, "n_cores": cores}
