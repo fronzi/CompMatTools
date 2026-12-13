@@ -35,6 +35,9 @@ def main(argv=None):
     p.add_argument("--eps-perp", type=float, help="out-of-plane dielectric constant of the slab")
     p.add_argument("--eps-cell-par", type=float, help="cell-averaged in-plane constant (with --thickness)")
     p.add_argument("--eps-cell-perp", type=float, help="cell-averaged out-of-plane constant (with --thickness)")
+    p.add_argument("--eps-cell-c", type=float,
+                   help="height (Angstrom) of the cell in which the cell-averaged constants were computed (default: the "
+                        "height of this cell; they depend on it, so give it when they come from another cell)")
     p.add_argument("--thickness", type=float, required=True, help="effective slab thickness, Angstrom (a modelling choice)")
     p.add_argument("--slab-center", type=float, help="height of the slab centre, Angstrom (default: mean atomic height)")
     p.add_argument("--smooth", type=float, default=0.5, help="width of the dielectric edges, Angstrom (default 0.5)")
@@ -59,9 +62,10 @@ def main(argv=None):
     if a.eps_par is not None and a.eps_perp is not None:
         eps_par, eps_perp, eps_src = a.eps_par, a.eps_perp, "given for the slab"
     elif a.eps_cell_par is not None and a.eps_cell_perp is not None:
-        eps_par, eps_perp = D.slab_eps_from_cell(a.eps_cell_par, a.eps_cell_perp, c, a.thickness)
-        eps_src = (f"from cell-averaged {a.eps_cell_par:g} / {a.eps_cell_perp:g} with thickness {a.thickness:g} A "
-                   f"in a {c:.2f} A cell")
+        c_eps = a.eps_cell_c if a.eps_cell_c is not None else c
+        eps_par, eps_perp = D.slab_eps_from_cell(a.eps_cell_par, a.eps_cell_perp, c_eps, a.thickness)
+        eps_src = (f"from cell-averaged {a.eps_cell_par:g} / {a.eps_cell_perp:g} computed in a {c_eps:.2f} A cell, "
+                   f"thickness {a.thickness:g} A")
     else:
         p.error("give --eps-par/--eps-perp, or --eps-cell-par/--eps-cell-perp")
     diel = D.SlabDielectric(eps_par, eps_perp, zc - a.thickness / 2, zc + a.thickness / 2, smooth=a.smooth)

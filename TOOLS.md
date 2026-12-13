@@ -76,7 +76,7 @@ One implementation per analysis (`compmattools/tools/`), one entry script per co
 | [`extract_defect_wfc`](#extract-defect-wfc) | `legacy/vasp/extract_defect_wfc.py` | VASP, VASPKIT | ok | Identify in-gap defect bands for both spin channels from EIGENVAL (between the bulk-like VBM and CBM, found from occupations and exchange splitting) and drive VASPKIT task 511 to export their real-space pseudo-wavefunctions. |
 | [`freysoldt_nv`](#freysoldt-nv) | `compmattools/tools/freysoldt.py` | VASP, QuantumESPRESSO, SIESTA | validated | Charge-transition level eps(0/q) of a point defect with the Freysoldt (FNV) finite-size correction, for VASP, QE and SIESTA: pymatgen-analysis-defects on LOCPOT or cube potentials (any code), or doped on VASP directories (the original NV workflow). |
 | [`efnv`](#efnv) | `compmattools/tools/efnv.py` | VASP | validated | Extended FNV (Kumagai-Oba) finite-size correction of a charged point defect with an anisotropic dielectric tensor, from atomic-site potentials; optional transition level; implemented here (no pydefect/vise needed). |
-| [`charged_defect_2d`](#charged-defect-2d) | `compmattools/tools/charged_defect_2d.py` | VASP, QuantumESPRESSO, SIESTA | validated | Finite-size correction of a charged defect in a slab or 2D material: Gaussian model charge in an anisotropic dielectric profile, periodic energy in Fourier space and isolated energy computed directly (not extrapolated), alignment with the in-plane averaged DFT potential. |
+| [`charged_defect_2d`](#charged-defect-2d) | `compmattools/tools/charged_defect_2d.py` | VASP, QuantumESPRESSO, SIESTA | ok | Finite-size correction of a charged defect in a slab or 2D material: Gaussian model charge in an anisotropic dielectric profile, periodic energy in Fourier space and isolated energy computed directly (not extrapolated), alignment with the in-plane averaged DFT potential. |
 | [`bilayer_info`](#bilayer-info) | `compmattools/tools/bilayer_info.py` | VASP, QuantumESPRESSO, SIESTA | validated | From a relaxed bilayer CONTCAR: vacuum thickness, double-layer thickness, and interlayer distance from k-means (k = 2) clustering of the z coordinates. |
 | [`level_scheme_template`](#level-scheme-template) | `templates/level_scheme_template.py` | VASP | ok | Vector-PDF Kohn-Sham level-scheme template: VB/CB continua as gradients, one column per spin channel, level bars with occupation arrows, optional excitation arrow and dimension bracket, panels in a grid. |
 | [`phonopy_thermal_compare`](#phonopy-thermal-compare) | `compmattools/tools/thermal_properties.py` | VASP, QuantumESPRESSO, SIESTA, ORCA, Gaussian16 | validated | Compare Phonopy thermal properties (free energy, entropy, heat capacity, energy versus temperature) of several phases in one 2x2 figure; optionally report the values at chosen temperatures. |
@@ -726,7 +726,7 @@ Extended FNV (Kumagai-Oba) finite-size correction of a charged point defect with
 
 ## charged_defect_2d
 
-`compmattools/tools/charged_defect_2d.py` · python · defects · status: **validated**
+`compmattools/tools/charged_defect_2d.py` · python · defects · status: **ok**
 
 Finite-size correction of a charged defect in a slab or 2D material: Gaussian model charge in an anisotropic dielectric profile, periodic energy in Fourier space and isolated energy computed directly (not extrapolated), alignment with the in-plane averaged DFT potential.
 
@@ -735,17 +735,17 @@ Finite-size correction of a charged defect in a slab or 2D material: Gaussian mo
 - **Outputs:** <out>.pdf/.png (DFT potential difference, model, difference, slab and alignment window), caveats, provenance; with --json, E_iso, E_per, E_lat, alignment, E_corr, dielectric constants used.
 - **Python packages:** numpy, scipy, matplotlib, pymatgen (LOCPOT), ase (cube)
 - **External programs:** -
-- **Status detail:** Model energies validated on closed forms; alignment plumbing checked on a synthetic potential. Not yet run on a real 2D defect (supercell-scaling test pending a gadi job).
+- **Status detail:** Not validated for real 2D defects: the one real test (C_B(+) in hBN, VASP, 3x3/4x4/6x6) failed, the correction increases the size dependence (known_issues). The model energies themselves pass closed-form checks in tests/test_defects2d.py (Gaussian self-energy; Ewald Madelung minus width term to 2e-5 eV; half-space image charge; slab image series; periodic and isolated per-k kernels agree).
 - **Per code:** `vasp/defect_2d.py`, `qe/defect_2d.py`, `siesta/defect_2d.py`
 - **Not available for:** orca: molecular code: no periodic images, so no finite-size correction; gaussian: molecular code: no periodic images, so no finite-size correction
 - **Machine-readable output:** `--json FILE` (summary plus FILE.provenance.json)
-- **Validation (validation (nothing fitted)):** Gaussian self-energy (2e-4); periodic minus isolated equals the Ewald Madelung energy minus the second-moment width term (2e-5 eV); dielectric half-space image charge (0.5 %); slab image series (0.2 %); per-k kernels of the periodic (Fourier) and isolated (finite-difference) solvers agree (1e-4); at low contrast E_iso - E_per falls with cell size; the tool's alignment vanishes when the DFT potential equals the model. Not covered: No real 2D defect calculation yet; the dielectric profile model (step with smooth edges) is an assumption. Tests: `tests/test_defects2d.py`
 - **Known issues:**
   - The effective slab thickness is a modelling choice; the out-of-plane constant derived from cell-averaged values is very sensitive to it.
   - For strongly screening slabs E_iso - E_per is not monotonic up to large cells (in-plane screening length): do not extrapolate from small cells; this tool computes E_iso directly.
-  - Not yet validated on a real 2D charged defect (the C_B in hBN 3x3/4x4/6x6 scaling test needs a 48-core gadi job, not yet authorised).
+  - FAILED real validation (2026-12-13): C_B(+) in monolayer hBN, unrelaxed, 3x3/4x4/6x6 with scaled vacuum, eps_inf from DFPT, t = 2.8-4.0 A: eps(+/0) moves 1.886 -> 2.062 eV uncorrected but 1.376 -> 1.788 eV corrected. The model matches the DFT potential in the vacuum (flat alignment) but its periodic energy rises with the cell while the DFT energy of the charged defect falls. Not settled: larger cells, an established 2D code on the same data, relaxed defects with eps_0. Data: CompMatTools-validation/gadi_20261213/hbn/RESULTS.md.
 - **Changed from the original script:**
   - New in 2026-12-13 (stage C).
+  - 2026-12-13: --eps-cell-c (height of the cell in which cell-averaged constants were computed): they were converted with the height of the analysed cell, wrong when they come from another cell (found on the hBN test).
 
 ## bilayer_info
 
